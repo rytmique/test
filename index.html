@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Запит на знайомство</title>
 <style>
-:root{--bg:#f3f2f7;--sheet:#fff;--ink:#211a2c;--mute:#6a6377;--line:#d6d2df;--him:#2b5f8f;--her:#d43a63;--btn:#211a2c;--btn-ink:#fff;--bad:#b3261e;--blend:multiply;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17131e;--sheet:#211c2b;--ink:#f2eff7;--mute:#a79fb6;--line:#3d364a;--him:#5b9bd3;--her:#f0668a;--btn:#f2eff7;--btn-ink:#17131e;--bad:#ff9a92;--blend:screen;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#17131e;--sheet:#211c2b;--ink:#f2eff7;--mute:#a79fb6;--line:#3d364a;--him:#5b9bd3;--her:#f0668a;--btn:#f2eff7;--btn-ink:#17131e;--bad:#ff9a92;--blend:screen;color-scheme:dark}
+:root{--sky:linear-gradient(#ffd9c2,#f9a99b 55%,#d9738f);--sun:#ffe9b8;--bg:#f3f2f7;--sheet:#fff;--ink:#211a2c;--mute:#6a6377;--line:#d6d2df;--him:#2b5f8f;--her:#d43a63;--btn:#211a2c;--btn-ink:#fff;--bad:#b3261e;--blend:multiply;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--sky:linear-gradient(#1b1430,#4a2350 60%,#8a3558);--sun:#f0a860;--bg:#17131e;--sheet:#211c2b;--ink:#f2eff7;--mute:#a79fb6;--line:#3d364a;--him:#5b9bd3;--her:#f0668a;--btn:#f2eff7;--btn-ink:#17131e;--bad:#ff9a92;--blend:screen;color-scheme:dark}}
+:root[data-theme=dark]{--sky:linear-gradient(#1b1430,#4a2350 60%,#8a3558);--sun:#f0a860;--bg:#17131e;--sheet:#211c2b;--ink:#f2eff7;--mute:#a79fb6;--line:#3d364a;--him:#5b9bd3;--her:#f0668a;--btn:#f2eff7;--btn-ink:#17131e;--bad:#ff9a92;--blend:screen;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:560px;margin:0 auto;padding:0 16px 56px}
@@ -72,9 +72,54 @@ dl{margin:0 0 22px}dl div{display:flex;justify-content:space-between;gap:16px;pa
 dt{color:var(--mute);flex:none}dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0}
 @media(max-width:440px){.sheet{padding:22px 18px}h1{font-size:26px}.row,#qs .ways{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#app .dot,#app .dot b,#bar{transition:none}}
+/* фон із парою */
+body{background:var(--sky) fixed}
+.scene{position:absolute;inset:0 0 auto;height:340px;overflow:hidden;z-index:-1;pointer-events:none}
+.scene svg{position:absolute;top:52px;left:50%;height:300px;transform:translateX(-50%)}
+.sun{fill:var(--sun)}
+.load{background:var(--sheet);border-radius:0 0 16px 16px;padding:14px 16px 10px}
+.pair{transform:scale(.7);transform-origin:top;height:74px;margin-top:158px}
+.sheet{box-shadow:0 12px 40px #3a16302e}
+.dot{box-shadow:0 0 0 5px #fff}
+@media(min-width:1000px){.dot{box-shadow:none}
+.scene{position:fixed;inset:0;height:auto}.scene svg{top:auto;bottom:0;left:max(0px,calc(50vw - 640px));height:auto;width:min(50vw,680px);max-height:92vh;transform:none}
+main{max-width:none;width:min(592px,calc(50vw - 16px));margin:0 0 0 50vw}.pair{transform:none;height:104px;margin-top:0}}
 </style>
 </head>
 <body>
+  <div class="scene" aria-hidden="true"><svg viewBox="0 170 700 630" preserveAspectRatio="xMidYMax meet">
+    <circle class="sun" cx="350" cy="430" r="250"/>
+    <path fill="#5b3524" d="M440 268c-78 0-112 62-104 140 6 66-34 116-12 190 40 34 214 40 250 0 30-66-22-118-22-190 0-84-34-140-112-140z"/>
+    <path fill="#c98d68" d="M228 440h84v84q-42 40-84 0z"/>
+    <path fill="#2b5f8f" d="M28 800c4-150 26-236 104-266 40-16 72-22 92-34 18 44 78 44 96 0 26 14 60 18 92 36 60 34 60 130 60 264z"/>
+    <path fill="none" stroke="#1f4a72" stroke-width="7" stroke-linecap="round" d="M216 506c20 52 92 52 112 0M118 800c2-60 6-104 20-140"/>
+    <g transform="translate(268 372) rotate(7)">
+      <ellipse cx="-78" cy="8" rx="13" ry="20" fill="#d79c76"/><ellipse cx="78" cy="8" rx="13" ry="20" fill="#d79c76"/>
+      <path fill="#e8b48f" d="M-76-20c0-78 152-78 152 0l-2 40c-2 50-38 80-74 80s-72-30-74-80z"/>
+      <path fill="#3a2620" d="M-76 12c2 62 38 94 76 94s74-32 76-94c-8 20-20 26-34 22-26-10-58-10-84 0-14 4-26-2-34-22z"/>
+      <path fill="#3a2620" d="M-83 2c-14-78 30-126 94-122 64-2 90 52 72 122-4-28-14-46-30-56-42 14-84 10-112-4-12 12-20 32-24 60z"/>
+      <g fill="none" stroke="#3a2620" stroke-width="6" stroke-linecap="round"><path d="M-48-6q15-17 30 0M18-6q15-17 30 0"/><path stroke-width="7" d="M-52-32q18-12 36-3M16-35q18-9 36 3"/></g>
+      <path fill="none" stroke="#c48660" stroke-width="5" stroke-linecap="round" d="M2 0q9 20-5 23"/>
+      <path fill="#7a1f33" d="M-32 42q32 10 64 0-4 38-32 38t-32-38z"/><path fill="#fff" d="M-32 42q32 10 64 0-1 11-4 15-28 6-56 0-3-4-4-15z"/>
+      <circle cx="-52" cy="18" r="12" fill="#e58a74" opacity=".5"/><circle cx="52" cy="18" r="12" fill="#e58a74" opacity=".5"/>
+    </g>
+    <path fill="#dca27e" d="M408 480h68v70q-34 40-68 0z"/>
+    <path fill="#f3c6a5" d="M336 640c14-54 48-74 82-90 14 22 38 22 52 0 46 14 84 30 100 84z"/>
+    <path fill="#d43a63" d="M300 800c2-90 14-160 58-206 30 44 130 48 170-2 52 44 66 118 68 208z"/>
+    <path fill="none" stroke="#a92a4c" stroke-width="6" stroke-linecap="round" d="M362 800c0-44 2-76 10-108M540 800c0-40-2-70-10-102"/>
+    <g transform="translate(440 416) rotate(-9)">
+      <path fill="#f3c6a5" d="M-68-18c0-74 136-74 136 0l-2 36c-2 46-36 74-66 74s-64-28-66-74z"/>
+      <path fill="#6b3f2b" d="M-78 34c-20-90 6-144 74-146 74-2 102 58 82 148-6-46-22-80-56-100-22 32-62 44-86 46-8 14-12 32-14 52z"/>
+      <g fill="none" stroke="#4a2a1d" stroke-linecap="round"><path stroke-width="6" d="M-44 0q14-17 28 0M16 0q14-17 28 0"/><path stroke-width="4" d="M-46-1l-8-6M46-1l8-6"/><path stroke-width="5" d="M-46-26q15-11 30-3M16-29q15-8 30 3"/></g>
+      <path fill="none" stroke="#d99a75" stroke-width="5" stroke-linecap="round" d="M1 6q7 15-5 18"/>
+      <path fill="#a3213f" d="M-28 38q28 9 56 0-4 36-28 36t-28-36z"/><path fill="#fff" d="M-28 38q28 9 56 0-1 10-4 14-24 6-48 0-3-4-4-14z"/>
+      <circle cx="-46" cy="24" r="12" fill="#ee7f86" opacity=".55"/><circle cx="46" cy="24" r="12" fill="#ee7f86" opacity=".55"/>
+      <circle cx="-68" cy="44" r="6" fill="#ffd27a"/><circle cx="69" cy="44" r="6" fill="#ffd27a"/>
+    </g>
+    <path fill="#2b5f8f" d="M560 640c34-6 62 4 72 26 6 40-6 86-22 134h-54c14-54 14-104 4-160z"/>
+    <path fill="#e8b48f" d="M530 628c18-16 64-20 92 0 16 14 14 36-2 40-26 4-54-2-84 6-18 2-26-26-6-46z"/>
+    <path fill="none" stroke="#c98d68" stroke-width="4" stroke-linecap="round" d="M532 642q20-9 42-6M530 656q20-8 42-5"/>
+  </svg></div>
 <main id="app" data-step="1">
   <div class="load" id="load" role="progressbar" aria-label="Прогрес запиту" aria-valuemin="0" aria-valuemax="100">
     <div class="bar"><i id="bar"></i></div>
