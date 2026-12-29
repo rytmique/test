@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запит на знайомство</title>
+<style>
+:root{--bg:#f3f2f7;--sheet:#fff;--ink:#211a2c;--mute:#6a6377;--line:#d6d2df;--him:#2b5f8f;--her:#d43a63;--btn:#211a2c;--btn-ink:#fff;--bad:#b3261e;--blend:multiply;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17131e;--sheet:#211c2b;--ink:#f2eff7;--mute:#a79fb6;--line:#3d364a;--him:#5b9bd3;--her:#f0668a;--btn:#f2eff7;--btn-ink:#17131e;--bad:#ff9a92;--blend:screen;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#17131e;--sheet:#211c2b;--ink:#f2eff7;--mute:#a79fb6;--line:#3d364a;--him:#5b9bd3;--her:#f0668a;--btn:#f2eff7;--btn-ink:#17131e;--bad:#ff9a92;--blend:screen;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:0 16px 56px}
+.load{position:sticky;top:0;z-index:2;background:var(--bg);padding:16px 0 8px;margin-bottom:12px}
+.under{display:flex;justify-content:space-between;gap:12px;margin-top:8px;min-height:21px;font-size:14px;line-height:21px}
+.under span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.under b{margin-left:auto;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.pair{position:relative;height:104px;margin-bottom:20px;isolation:isolate}
+.dot{position:absolute;top:0;left:50%;width:104px;height:104px;margin-left:-52px;border-radius:50%;display:grid;place-items:center;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.dot::before{content:"";position:absolute;inset:0;border-radius:50%;mix-blend-mode:var(--blend);opacity:.9}
+.dot{mix-blend-mode:var(--blend)}
+.him{background:var(--him);transform:translateX(-92px)}
+.her{background:var(--her);transform:translateX(92px)}
+.dot::before{display:none}
+.dot b{color:#fff;font-size:28px;font-weight:700}
+main:not([data-step="1"],[data-ok]) .him{transform:translateX(-60px)}main:not([data-step="1"],[data-ok]) .her{transform:translateX(60px)}
+main[data-ok] .him{transform:translateX(-36px)}main[data-ok] .her{transform:translateX(36px)}
+main[data-ok] .him b{transform:translateX(-14px)}main[data-ok] .her b{transform:translateX(14px)}
+.wait{text-align:center}.wait h1{margin-bottom:8px}.wait p{margin:0}
+.sec{font-size:88px;font-weight:700;line-height:1;letter-spacing:-.04em;margin:26px 0 20px;font-variant-numeric:tabular-nums}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--him),var(--her));background-size:min(528px,calc(100vw - 32px)) 100%;transition:width .5s}
+.left{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:22px}.left div{background:var(--bg);border-radius:14px;padding:18px 6px 14px;text-align:center}.left b{display:block;font-size:52px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.left span{color:var(--mute);font-size:14px}
+#sum div:last-child{border:0}
+#tf{margin-top:28px;text-align:left}#tf h2{margin:0 0 16px;font-size:19px;line-height:1.3;text-wrap:balance}button:disabled{opacity:.55;cursor:default}
+.track{list-style:none;margin:0 0 22px;padding:0}.track li{position:relative;padding:0 0 18px 38px;color:var(--mute)}.track li:last-child{padding-bottom:0}
+.track li::before{content:"";position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--sheet);z-index:1}
+.track li:not(:last-child)::after{content:"";position:absolute;left:10px;top:22px;bottom:0;width:2px;background:var(--line)}
+.track .on{color:var(--ink);font-weight:600}.track .on::before{content:"✓";background:var(--him);border-color:var(--him);color:#fff;font-size:13px;line-height:18px;text-align:center}
+.demo{border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px 14px;margin:22px 0 0}.demo legend{padding:0 6px;margin:0;font-size:14px;color:var(--mute)}
+.demo div{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.demo button{min-height:44px;padding:0 10px;font-size:15px;background:none;color:inherit;border-color:var(--line)}
+.wait .note{margin-top:20px}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ways label{display:flex;align-items:center;gap:10px;min-height:52px;margin:0;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer}
+.ways input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--her);flex:none}
+.who{margin:-6px 0 22px;color:var(--mute)}.who b{color:var(--ink)}
+#qs fieldset{margin-bottom:24px}#qs .ways label{padding:8px 14px;font-weight:500;line-height:1.3}
+.ways label:has(:checked){border-color:var(--her);background:var(--bg)}
+.sheet{background:var(--sheet);border-radius:20px;padding:28px}
+.where{margin:0 0 4px;color:var(--mute);font-size:14px}
+h1{margin:0 0 20px;font-size:30px;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+h1:focus{outline:none}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.f{margin-bottom:18px;min-width:0}
+label,legend{display:block;font-weight:600;font-size:15px;margin-bottom:6px;padding:0}
+label i,legend i,summary i{font-style:normal;font-weight:400;color:var(--mute)}
+input,select,textarea{width:100%;min-height:48px;padding:11px 13px;font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:12px}
+textarea{min-height:104px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--him);outline-offset:2px}
+[aria-invalid=true]{border-color:var(--bad)}
+.err{margin:6px 0 0;color:var(--bad);font-size:14px}.err:empty{display:none}
+fieldset{border:0;margin:0 0 18px;padding:0;min-width:0}
+.con{gap:10px}
+.dob{display:grid;grid-template-columns:72px 1fr 92px;gap:10px}
+details{border:1.5px solid var(--line);border-radius:12px;margin-bottom:22px}
+summary{cursor:pointer;padding:13px 14px;font-weight:600;font-size:15px;border-radius:12px}
+details .in{padding:4px 14px 0}
+.go{display:flex;gap:12px}
+button{min-height:52px;padding:0 22px;font:inherit;font-weight:650;border-radius:14px;border:1.5px solid var(--btn);background:var(--btn);color:var(--btn-ink);cursor:pointer;flex:1}
+button.back{flex:0 0 auto;background:none;color:inherit;border-color:var(--line)}
+.note{color:var(--mute);font-size:14px;margin:16px 0 0}
+dl{margin:0 0 22px}dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--mute);flex:none}dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0}
+@media(max-width:440px){.sheet{padding:22px 18px}h1{font-size:26px}.row,#qs .ways{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#app .dot,#app .dot b,#bar{transition:none}}
+</style>
+</head>
+<body>
+<main id="app" data-step="1">
+  <div class="load" id="load" role="progressbar" aria-label="Прогрес запиту" aria-valuemin="0" aria-valuemax="100">
+    <div class="bar"><i id="bar"></i></div>
+    <div class="under"><span id="line"></span><b id="pct"></b></div>
+  </div>
+  <div class="pair" aria-hidden="true"><div class="dot him"><b id="i1">Ви</b></div><div class="dot her"><b id="i2">?</b></div></div>
+
+  <form class="sheet" id="s1" novalidate autocomplete="off">
+    <p class="where">Крок 1 з 4</p>
+    <h1 tabindex="-1">Розкажіть про себе</h1>
+    <div class="row">
+      <div class="f"><label for="fn">Ім’я</label><input id="fn"><p class="err"></p></div>
+      <div class="f"><label for="ln">Нікнейм</label><input id="ln" autocapitalize="none" spellcheck="false"><p class="err"></p></div>
+    </div>
+    <fieldset><legend>Дата народження</legend>
+      <div class="dob">
+        <input id="d" inputmode="numeric" maxlength="2" placeholder="День" aria-label="День">
+        <select id="m" aria-label="Місяць"><option value="">Місяць</option></select>
+        <input id="y" inputmode="numeric" maxlength="4" placeholder="Рік" aria-label="Рік">
+      </div><p class="err" id="dobErr"></p>
+    </fieldset>
+    <fieldset><legend>Як з вами зв’язатися <i>— email або телефон</i></legend>
+      <div class="row con">
+        <input id="em" type="email" inputmode="email" placeholder="Email" aria-label="Email">
+        <input id="ph" type="tel" inputmode="tel" placeholder="Телефон" aria-label="Телефон">
+      </div><p class="err" id="conErr"></p>
+    </fieldset>
+    <details><summary>Паспортні дані <i>— не обов’язково</i></summary><div class="in">
+      <div class="f"><label for="pn">Серія та номер</label><input id="pn"></div>
+      <div class="row">
+        <div class="f"><label for="pc">Країна видачі</label><input id="pc"></div>
+        <div class="f"><label for="pe">Дійсний до</label><input id="pe" type="date"></div>
+      </div></div></details>
+    <div class="go"><button>Далі</button></div>
+    <p class="note">Це макет: порожні поля заповняться випадковими даними, введене нікуди не надсилається.</p>
+  </form>
+
+  <form class="sheet" id="s2" novalidate autocomplete="off" hidden>
+    <p class="where">Крок 2 з 4</p>
+    <h1 tabindex="-1">З ким хочете зв’язатися?</h1>
+    <div class="row">
+      <div class="f"><label for="wn">Її ім’я</label><input id="wn"><p class="err"></p></div>
+      <div class="f"><label for="wl">Її нікнейм <i>— якщо знаєте</i></label><input id="wl" autocapitalize="none" spellcheck="false"></div>
+      <div class="f"><label for="wa">Вік <i>— приблизно</i></label><input id="wa" inputmode="numeric" maxlength="2"><p class="err"></p></div>
+      <div class="f"><label for="wc">Країна, місто</label><input id="wc"></div>
+    </div>
+    <div class="f"><label for="wp">ID або посилання на її профіль</label><input id="wp"></div>
+    <div class="f"><label for="wm">Повідомлення для неї</label><textarea id="wm"></textarea></div>
+    <div class="go"><button type="button" class="back" id="back">Назад</button><button>Надіслати запит</button></div>
+    <p class="note">Ми передамо їй ваш запит. Чи відповідати, вирішує вона.</p>
+  </form>
+
+  <section class="sheet wait" id="s3" hidden>
+    <h1 tabindex="-1" id="wt"></h1>
+    <p id="ws"></p>
+    <div class="sec" id="sec" aria-hidden="true">10</div>
+    <form id="tf" novalidate autocomplete="off" hidden>
+      <h2>Поки чекаєте, дайте відповідь на два питання</h2>
+      <div id="ts"></div>
+      <div class="go"><button id="tb">Відповісти</button></div>
+    </form>
+    <p class="note" id="wn2"></p>
+  </section>
+
+  <form class="sheet" id="s4" novalidate autocomplete="off" hidden>
+    <p class="where">Крок 3 з 4</p>
+    <h1 tabindex="-1">Як хочете отримати інформацію про неї?</h1>
+    <fieldset><legend>Виберіть спосіб</legend><div class="ways" id="ways"></div></fieldset>
+    <div class="f"><label for="to" id="toL"></label><input id="to"><p class="err" id="toErr"></p></div>
+    <div class="go"><button>Далі</button></div>
+    <p class="note">Надішлемо лише те, чим вона сама погодиться поділитися.</p>
+  </form>
+
+  <form class="sheet" id="s5" novalidate hidden>
+    <p class="where">Крок 4 з 4</p>
+    <h1 tabindex="-1">Кілька питань, щоб знати напевно</h1>
+    <p class="who">Ви хочете зустрітися з: <b id="who"></b></p>
+    <div id="qs"></div>
+    <div class="go"><button type="button" class="back" id="back4">Назад</button><button>Підтвердити</button></div>
+  </form>
+
+  <section class="sheet" id="s7" hidden>
+    <h1 tabindex="-1" id="mt"></h1>
+    <p class="who" id="mp" aria-live="polite"></p>
+    <ol class="track" id="track"></ol>
+    <div class="left" id="left" role="timer" hidden><div><b id="hh"></b><span id="hl"></span></div><div><b id="mm"></b><span id="ml"></span></div><div><b id="ss"></b><span id="sl"></span></div></div>
+    <details><summary>Ваш запит</summary><div class="in"><dl id="sum"></dl></div></details>
+    <div class="go"><button type="button" id="again">Заповнити ще раз</button></div>
+    <fieldset class="demo"><legend>Для показу: що було далі</legend><div><button type="button" data-st="seen">Вона переглянула</button><button type="button" data-st="yes">Погодилась</button><button type="button" data-st="no">Відмовилась</button></div></fieldset>
+    <p class="note">Це макет: запит нікуди не надсилається, статуси перемикаєте ви самі.</p>
+  </section>
+</main>
+<script>
+let way='Email',timer;
+const $=id=>document.getElementById(id),v=id=>$(id).value.trim();
+const M=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+M.forEach((n,i)=>$('m').add(new Option(n,i+1)));
+const BASE={1:10,2:30,4:55,5:70};
+function prog(x){$('bar').style.width=x+'%';$('pct').textContent=Math.round(x)+'%';$('load').setAttribute('aria-valuenow',Math.floor(x))}
+function show(n){if(BASE[n])prog(BASE[n]);if(n!==7){$('line').textContent='';delete $('app').dataset.ok}$('app').dataset.step=n;clearInterval(timer);[1,2,3,4,5,7].forEach(k=>$('s'+k).hidden=k!==n);scrollTo(0,0);$('s'+n).querySelector('h1').focus()}
+function ini(){const a=(v('fn')[0]||'')+(v('ln')[0]||''),b=(v('wn')[0]||'')+(v('wl')[0]||'');$('i1').textContent=a.toUpperCase()||'Ви';$('i2').textContent=b.toUpperCase()||'?'}
+function mark(el,err,msg){[].concat(el).forEach(e=>e.setAttribute('aria-invalid',!!msg));err.textContent=msg||'';return !msg}
+const any=a=>a[Math.floor(Math.random()*a.length)],num=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),put=(id,x)=>{if(!v(id))$(id).value=x};
+// Вигадані дані для порожніх полів: адреси example.com і неіснуючий код 00. Паспорт не вигадуємо.
+const mail=()=>'user'+num(100,999)+'@example.com',phone=()=>'+380 00 '+num(100,999)+' '+num(10,99)+' '+num(10,99);
+function fill1(){put('fn',any(['Андрій','Максим','Олег','Тарас','Роман','Денис']));put('ln',any(['wolf','sky','river','north','storm'])+num(10,99));put('d',num(1,28));put('m',num(1,12));put('y',num(1965,1998));if(!v('em')&&!v('ph')){put('em',mail());put('ph',phone())}ini()}
+function fill2(){put('wn',any(['Марія','Софія','Анна','Дарина','Ірина','Катерина']));put('wl',any(['luna','rose','star','violet','amber'])+num(10,99));put('wa',num(24,42));put('wc','Україна, '+any(['Київ','Львів','Одеса','Дніпро','Вінниця']));put('wp','ID '+num(1000000,9999999));put('wm',any(['Привіт! Хочу познайомитися ближче.','Вітаю! Буду радий зустрітися.','Привіт! Як щодо кави наживо?']));ini()}
+function dob(){const d=+v('d'),m=+v('m'),y=+v('y'),t=new Date(y,m-1,d),now=new Date();let msg='';
+  if(!d||!m||y<1900||t.getDate()!==d||t.getMonth()!==m-1||t>now)msg='Перевірте дату: день, місяць і рік';
+  else if(new Date(y+18,m-1,d)>now)msg='Сервіс лише для людей від 18 років';
+  return mark([$('d'),$('m'),$('y')],$('dobErr'),msg)}
+function con(){const e=v('em'),p=v('ph'),be=e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e),bp=p&&p.replace(/\D/g,'').length<7,no=!e&&!p;
+  mark($('em'),$('conErr'),be||no?'x':'');mark($('ph'),$('conErr'),bp||no?'x':'');
+  $('conErr').textContent=no?'Вкажіть email або телефон':be?'Перевірте email':bp?'Перевірте телефон':'';return !(no||be||bp)}
+const WAYS={Email:['Ваш email','em','email'],Telegram:['Телефон або @нікнейм у Telegram','ph','text'],WhatsApp:['Номер WhatsApp','ph','tel'],Viber:['Номер Viber','ph','tel'],SMS:['Номер телефону','ph','tel'],'Дзвінок':['Номер телефону','ph','tel']};
+function radios(box,name,list,on){list.forEach((w,i)=>{const l=document.createElement('label'),o=document.createElement('input');o.type='radio';o.name=name;o.value=w;o.id=name+i;o.onchange=()=>on(w);l.append(o,w);box.append(l)})}
+radios($('ways'),'way',Object.keys(WAYS),pick);
+// [питання, коротко для підсумку, варіанти]
+const QS=[['Ви вже спілкувалися з нею?','Спілкувались',['Так, переписуємось','Так, говорили по відео','Уже бачились','Ще ні']],
+  ['Чого чекаєте від зустрічі?','Мета',['Серйозні стосунки','Познайомитися ближче','Дружба','Ще не знаю']],
+  ['Коли готові зустрітися?','Коли',['Цього місяця','За 1–3 місяці','Пізніше','Ще не знаю']],
+  ['Як вам зручніше?','Де',['Приїду до неї','Зустрітись на півдорозі','Спершу відеодзвінок']],
+  ['Ви точно хочете зустрітися саме з цією жінкою?','Рішення',['Так, точно','Ще думаю']]];
+const ans=QS.map(()=>''),LAST=QS.length-1;
+QS.forEach(([q],i)=>{const f=document.createElement('fieldset'),g=document.createElement('legend'),b=document.createElement('div'),e=document.createElement('p');g.textContent=q;b.className='ways';e.className='err';e.id='qe'+i;f.append(g,b,e);$('qs').append(f);radios(b,'q'+i,QS[i][2],w=>{ans[i]=w;qmark(i,'')})});
+function qmark(i,msg){return mark([...document.getElementsByName('q'+i)],$('qe'+i),msg)}
+function qsOk(){return ans.map((a,i)=>qmark(i,!a?'Виберіть відповідь':i===LAST&&a!=='Так, точно'?'Тоді поки не надсилаємо. Поверніться, коли будете певні.':'')).every(Boolean)}
+function her(){const w=v('wa');return v('wn')+(v('wl')?' ('+v('wl')+')':'')+(w?', '+w:'')}
+function ask(){$('who').textContent=[her(),v('wc')].filter(Boolean).join(', ');show(5)}
+function pick(w,to){way=w;const [t,from,type]=WAYS[w];$('ways').querySelector('[value="'+w+'"]').checked=true;$('toL').textContent=t;$('to').type=type;$('to').value=to??v(from);mark($('to'),$('toErr'),'')}
+function toOk(){const t=v('to'),tel=t.replace(/\D/g,'').length>=7;
+  const ok=way==='Email'?/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t):way==='Telegram'?tel||/^@?[a-z]\w{3,}$/i.test(t):tel;
+  return mark($('to'),$('toErr'),ok?'':way==='Email'?'Вкажіть email':way==='Telegram'?'Вкажіть телефон або @нікнейм':'Вкажіть номер телефону')}
+const WAIT=10;
+const WAITS={1:['Ваш запит обробляється','Зберігаємо ваші дані',()=>{pick(v('em')?'Email':'Telegram');show(4)}],2:['Готуємо запит до жінки','Надішлемо, щойно ви відповісте на питання',()=>{over=true;if(answered)return status('sent');$('ws').textContent='Усе готово, чекаємо лише на ваші відповіді'}]};
+let phase=1,st='sent',till=0,at={},over=false,answered=false;
+function wait(n){phase=n;const [t,sub,next]=WAITS[n];$('wt').textContent=t;$('ws').textContent=sub;over=answered=false;$('tf').hidden=n!==2;$('tb').disabled=false;$('tb').textContent='Відповісти';$('wn2').textContent='Це макет: насправді нікому нічого не надсилаємо.'+(n===2?' Правильна відповідь на обидва питання — «тест».':'');show(3);const t0=Date.now(),tick=()=>{const p=(Date.now()-t0)/1000;$('sec').textContent=Math.max(0,Math.ceil(WAIT-p));prog(n===1?30+20*Math.min(1,p/WAIT):70+5*Math.min(1,p/WAIT));if(p>=WAIT){clearInterval(timer);next()}};tick();timer=setInterval(tick,100)}
+// тестові питання: [питання, правильна відповідь]
+const TS=[['Тестове питання 1','тест'],['Тестове питання 2','тест']];
+TS.forEach(([q],i)=>{const f=document.createElement('div'),l=document.createElement('label'),o=document.createElement('input'),e=document.createElement('p');f.className='f';o.id='t'+i;l.htmlFor=o.id;l.textContent=q;e.className='err';o.oninput=()=>mark(o,e,'');f.append(l,o,e);$('ts').append(f)});
+function tsOk(){return TS.map(([,a],i)=>{const t=v('t'+i).toLowerCase();return mark($('t'+i),$('t'+i).nextElementSibling,!t?'Напишіть відповідь':t!==a?'Відповідь неправильна, спробуйте ще раз':'')}).every(Boolean)}
+const word=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
+const when=t=>new Date(t).toLocaleString('uk-UA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+// Статус запиту. 100% — лише коли вона відповіла; відлік — лише коли вона погодилась і підтвердила дату.
+const ST={sent:[75,'Запит передано','Вона ще не відкрила його. Відповідь надішлемо вам: ','Чекаємо, поки вона перегляне'],
+  seen:[85,'Вона переглянула запит','Чи відповідати, вирішує вона. Відповідь надішлемо вам: ','Чекаємо на її відповідь'],
+  yes:[100,'Вона погодилась на зустріч','Дата, яку вона підтвердила: ','Вона відповіла'],
+  no:[100,'Вона відмовилась від зустрічі','Це її рішення. Запит закрито, більше їй не пишемо.','Вона відповіла']};
+function status(n){st=n;const now=Date.now(),[pc,t,sub,line]=ST[n];at.sent??=now;if(n!=='sent')at.seen??=now;if(n==='yes'||n==='no')at[n]??=now;
+  if(n==='yes')till=till||now+32*36e5; // приклад дати; у робочій версії її вказує вона
+  summary();show(7);prog(pc);$('app').toggleAttribute('data-ok',n==='yes');$('line').textContent=line;$('mt').textContent=t;$('mp').textContent=sub+(n==='yes'?when(till):n==='no'?'':way+', '+v('to'));
+  $('track').replaceChildren(...[['Запит передано',at.sent],['Вона переглянула',n!=='sent'&&at.seen],[n==='yes'?'Вона погодилась':n==='no'?'Вона відмовилась':'Вона відповіла',at[n!=='sent'&&n!=='seen'?n:'']]].map(([x,d])=>{const l=document.createElement('li');l.textContent=x+(d?', '+when(d):'');l.classList.toggle('on',!!d);return l}));
+  document.querySelectorAll('[data-st]').forEach(b=>b.disabled=n==='yes'||n==='no'||b.dataset.st===n);$('left').hidden=n!=='yes';if(n==='yes')count()}
+function count(){const two=n=>String(n).padStart(2,'0'),tick=()=>{const x=Math.max(0,Math.ceil((till-Date.now())/1000)),h=Math.floor(x/3600),m=Math.floor(x/60)%60,c=x%60;
+  $('hh').textContent=two(h);$('mm').textContent=two(m);$('ss').textContent=two(c);$('hl').textContent=word(h,'година','години','годин');$('ml').textContent=word(m,'хвилина','хвилини','хвилин');$('sl').textContent=word(c,'секунда','секунди','секунд');if(!x)clearInterval(timer)};tick();timer=setInterval(tick,250)}
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>status(b.dataset.st));
+function firstBad(f){f.querySelector('[aria-invalid=true]')?.focus()}
+document.addEventListener('input',e=>{ini();if(e.target.id==='wa')mark(e.target,e.target.nextElementSibling,'');if($('dobErr').textContent&&e.target.closest('.dob'))mark([$('d'),$('m'),$('y')],$('dobErr'),'');if($('conErr').textContent&&e.target.closest('.con'))mark([$('em'),$('ph')],$('conErr'),'');if(e.target.id==='to')mark(e.target,$('toErr'),'')});
+$('s1').onsubmit=e=>{e.preventDefault();fill1();const b=dob(),c=con();b&&c?show(2):firstBad(e.target)};
+$('back').onclick=()=>show(1);
+$('s2').onsubmit=e=>{e.preventDefault();fill2();const w=v('wa'),b=mark($('wa'),$('wa').nextElementSibling,w&&!(+w>=18)?'Вік має бути від 18':'');
+  b?wait(1):firstBad(e.target)};
+$('s4').onsubmit=e=>{e.preventDefault();put('to',way==='Email'?mail():phone());toOk()?ask():firstBad(e.target)};
+$('back4').onclick=()=>show(4);
+$('s5').onsubmit=e=>{e.preventDefault();QS.forEach((q,i)=>{if(!ans[i]){ans[i]=i===LAST?q[2][0]:any(q[2]);[...document.getElementsByName('q'+i)].find(o=>o.value===ans[i]).checked=true}});qsOk()?wait(2):firstBad(e.target)};
+$('tf').onsubmit=e=>{e.preventDefault();TS.forEach(([,a],i)=>put('t'+i,a));if(!tsOk())return firstBad(e.target);answered=true;if(over)return status('sent');$('tb').disabled=true;$('tb').textContent='Відповіді прийнято'};
+function summary(){
+  const rows=[['Ви',v('fn')+' ('+v('ln')+')'],['Дата народження',+v('d')+' '+M[v('m')-1]+' '+v('y')],['Контакт',[v('em'),v('ph')].filter(Boolean).join(', ')],['Паспорт',v('pn')?'додано':'не додано'],['Вона',her()],['Звідки',v('wc')],['Профіль',v('wp')],['Повідомлення',v('wm')],['Як отримати',way+', '+v('to')],...QS.map((q,i)=>[q[1],ans[i]])];
+  $('sum').replaceChildren(...rows.filter(r=>r[1]).map(([k,t])=>{const x=document.createElement('div'),a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=t;x.append(a,b);return x}))}
+$('again').onclick=()=>{st='sent';till=0;at={};$('s1').reset();$('s2').reset();$('s4').reset();$('s5').reset();$('tf').reset();ans.fill('');QS.forEach((q,i)=>qmark(i,''));ini();show(1)};
+prog(BASE[1]);
+</script>
+</body>
+</html>
