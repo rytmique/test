@@ -1,0 +1,86 @@
+// Малюнки сайту. Світло всюди падає зліва.
+window.ART = (() => {
+  let n = 0;
+  const svg = (w, h, s, x = '') => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" ${x}>${s}</svg>`;
+  const each = (k, f) => Array.from({ length: k }, (_, i) => f(i)).join('');
+
+  // посуд: контур, зріз зверху, ручки, висота поливи
+  const POTS = {
+    cup: ['M46 74h98l-7 74q-3 28-28 28H81q-25 0-28-28z', [95, 74, 49, 11], 'M140 92q40-6 37 24-3 30-44 28', 112],
+    jug: ['M68 44q-2 32-17 54-22 40 6 76 42 14 84 0 28-36 4-76-15-24-13-54z', [100, 44, 32, 8], 'M134 60q46 2 40 48-5 26-28 36', 100],
+    bowl: ['M22 92h156q-6 76-58 82H80q-52-6-58-82z', [100, 92, 78, 16], '', 122],
+    vase: ['M80 26q3 28-15 48-36 42-8 98 43 14 86 0 28-56-8-98-18-20-15-48z', [100, 26, 20, 5], '', 92],
+    teapot: ['M42 124q0-52 58-52t58 52q0 50-40 52H82q-40-2-40-52z', null, 'M48 98Q6 92 10 130q4 28 42 26', 112],
+  };
+  function pot(kind, clay, glaze) {
+    const id = 'p' + (++n);
+    if (kind === 'plate') return `<ellipse cx="108" cy="177" rx="66" ry="6" fill="#0002"/><circle cx="100" cy="100" r="78" fill="${clay}"/><path d="M100 22a78 78 0 0 1 0 156 92 92 0 0 0 0-156z" fill="#0001"/><circle cx="100" cy="100" r="54" fill="${glaze}"/><path d="M58 66a54 54 0 0 0 76 76 60 60 0 0 1-76-76z" fill="#0002"/>${each(20, i => { const a = i * Math.PI / 10; return `<circle cx="${(100 + 66 * Math.cos(a)).toFixed(1)}" cy="${(100 + 66 * Math.sin(a)).toFixed(1)}" r="3.4" fill="${glaze}"/>`; })}<path d="M40 74a66 66 0 0 1 26-32" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>`;
+    const [d, rim, hand, y] = POTS[kind];
+    return `<clipPath id="${id}"><path d="${d}"/></clipPath><ellipse cx="112" cy="177" rx="64" ry="6" fill="#0002"/>`
+      + (hand ? `<path d="${hand}" fill="none" stroke="${glaze}" stroke-width="13" stroke-linecap="round"/><path d="${hand}" fill="none" stroke="#0002" stroke-width="5" stroke-linecap="round" transform="translate(2 3)"/>` : '')
+      + (kind === 'teapot' ? `<path d="M148 118q24-4 32-42l15 5q-3 56-45 74z" fill="${glaze}"/><path d="M186 79l9 2q-3 56-45 74l-1-12q34-18 37-64z" fill="#0002"/>` : '')
+      + `<g clip-path="url(#${id})"><path d="M0 0h200v200H0z" fill="${clay}"/><path d="M0 0h200v${y - 4}q-14 26-28 4-11-15-24 3-12 22-26-2-12-16-25 6-13 28-27 0-12-18-24 0-13 20-46-4z" fill="${glaze}"/><path d="M128 0q34 100-16 200h100V0z" fill="#000" opacity=".16"/></g>`
+      + (rim ? `<ellipse cx="${rim[0]}" cy="${rim[1]}" rx="${rim[2]}" ry="${rim[3]}" fill="${glaze}"/><ellipse cx="${rim[0]}" cy="${rim[1] + 1.5}" rx="${rim[2] - 5}" ry="${rim[3] - 2.5}" fill="#0006"/>` : `<path d="M64 80q36-28 72 0-36 12-72 0z" fill="${clay}"/><path d="M108 66q18 4 28 14-14 5-28 6z" fill="#0002"/><circle cx="100" cy="58" r="9" fill="${glaze}"/>`)
+      + `<path d="${{ cup: 'M62 94l4 44', jug: 'M66 108q-14 26-3 48', bowl: 'M42 112q6 26 20 40', vase: 'M64 96q-16 28-6 56', teapot: 'M58 110q-4 24 8 42' }[kind]}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".5"/>`;
+  }
+  const good = (k, a, b) => svg(200, 190, pot(k, a, b));
+
+  const shelf = () => {
+    const at = (x, y, s, ...p) => `<g transform="translate(${x} ${y - 178 * s}) scale(${s})">${pot(...p)}</g>`;
+    const board = y => `<path d="M0 ${y}h640v18H0z" fill="#c4764f"/><path d="M0 ${y}h640v5H0z" fill="#e79a6d"/><path d="M0 ${y + 18}h640v16H0z" fill="#0003"/>`;
+    const leaf = (x, y, r, c) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M0 0q16-26 48-20-10 28-48 20z" fill="${c}"/>`;
+    return svg(640, 592, `<g transform="translate(0 38)"><circle cx="330" cy="250" r="236" fill="#7a2f50"/>
+      <g fill="none" stroke="#f0a78c" stroke-width="5" stroke-linecap="round"><path d="M172 118Q168 60 128 14M174 118q4-60 34-96M172 118q-24-46-64-56"/></g>
+      ${leaf(128, 14, -30, '#ff6a3d')}${leaf(146, 44, 160, '#ff8a5f')}${leaf(158, 74, -20, '#ff6a3d')}${leaf(208, 22, -40, '#ff8a5f')}${leaf(190, 62, 10, '#ff6a3d')}${leaf(108, 62, 170, '#ff6a3d')}${leaf(134, 78, 200, '#ff8a5f')}
+      ${at(70, 262, 1.02, 'vase', '#c98a78', '#2f6f7e')}${at(262, 262, .84, 'plate', '#f7e3d8', '#ff6a3d')}${at(436, 262, .8, 'cup', '#e9b9a2', '#f8efe9')}${board(262)}
+      ${at(20, 504, .98, 'bowl', '#f0cdb9', '#ff6a3d')}${at(214, 504, 1.12, 'teapot', '#d9c3b4', '#2f6f7e')}${at(440, 504, 1.06, 'jug', '#dba98f', '#f8efe9')}${board(504)}</g>`);
+  };
+
+  const room = () => svg(680, 580, `
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8fc6ff"/><stop offset="1" stop-color="#e6f4ff"/></linearGradient></defs>
+    <path d="M0 0h680v450H0z" fill="#e4ebff"/>
+    <g fill="#ffd21f"><path d="M286 190q0-12 12-12h50V52q0-14 14-14h44V18q0-10 10-10h264v442H286z"/></g>
+    <g fill="#0000000a"><path d="M348 178h6v272h-6zM406 38h6v412h-6zM470 8h6v442h-6zM534 8h6v442h-6zM598 8h6v442h-6z"/></g>
+    <path d="M0 436h680v16H0z" fill="#fff"/><path d="M0 452h680v128H0z" fill="#c98452"/>
+    <g stroke="#a96a3d" stroke-width="3" fill="none"><path d="M0 484h680M0 524h680M120 452l-28 32M330 452l-6 32M540 452l18 32M210 484l-28 40M450 484l12 40M90 524l-50 56M330 524l-8 56M590 524l40 56"/></g>
+    <path d="M86 458h180l70 122H60z" fill="#fff" opacity=".28"/>
+    <path d="M42 66h196v262H42z" fill="#fff"/><path d="M56 80h168v234H56z" fill="url(#sky)"/>
+    <path d="M56 230h38v-46h44v66h30v-36h56v100H56z" fill="#7fa3dd"/><path d="M56 268h60v-20h50v30h58v36H56z" fill="#5f86cc"/>
+    <path d="M134 80h12v234h-12zM56 176h168v10H56z" fill="#fff"/><path d="M30 326h220v16H30z" fill="#fff"/><path d="M30 342h220v7H30z" fill="#b9c7ee"/>
+    <path d="M426 0h5v92h-5z" fill="#10152b"/><path d="M384 140q0-48 44-48t44 48z" fill="#10152b"/><path d="M428 92q44 0 44 48h-22q4-34-22-48z" fill="#fff2"/><ellipse cx="428" cy="140" rx="44" ry="8" fill="#fff6cf"/>
+    <path d="M520 470l54-318h26l70 318h-22L588 200l-46 270z" fill="#d9a900" opacity=".55"/>
+    <g stroke-linecap="round"><path d="M560 156l62 326" stroke="#8e9ab8" stroke-width="13"/><path d="M546 156l-58 326" stroke="#f4f6ff" stroke-width="14"/><g stroke="#f4f6ff" stroke-width="10"><path d="M538 212h34M528 268h56M518 324h76M508 380h96M498 436h116"/></g></g>
+    <path d="M530 140h48v20h-48z" fill="#d43a2c"/><path d="M560 140h18v20h-18z" fill="#a92a1f"/>
+    <path d="M317 150v40q0 14 14 14h26q14 0 14 14v44" fill="none" stroke="#10152b" stroke-width="8" stroke-linecap="round"/>
+    <path d="M364 252h14v78q0 8-7 8t-7-8z" fill="#d43a2c"/><rect x="278" y="136" width="78" height="42" rx="12" fill="#ffe26a"/><path d="M278 162h78v4q0 12-12 12h-54q-12 0-12-12z" fill="#d9a900"/><rect x="270" y="142" width="10" height="30" rx="4" fill="#10152b"/>
+    <ellipse cx="376" cy="530" rx="92" ry="12" fill="#0003"/><path d="M292 420h132l-12 104q-54 16-108 0z" fill="#f4f6ff"/><path d="M380 420h44l-12 104q-22 7-44 9z" fill="#b9c7ee"/><ellipse cx="358" cy="420" rx="66" ry="15" fill="#d5ddf5"/><ellipse cx="358" cy="422" rx="56" ry="11" fill="#ffd21f"/>
+    <path d="M306 426q2 40 12 42 12 0 10-38z" fill="#ffd21f"/><path d="M294 424q64-96 128 0" fill="none" stroke="#5a6484" stroke-width="5"/>
+    <path d="M60 508h92q14 0 14 14v18H46v-18q0-14 14-14z" fill="#d43a2c"/><path d="M46 524h120v26H46z" fill="#b52f23"/><path d="M84 508v-10q0-8 8-8h28q8 0 8 8v10" fill="none" stroke="#10152b" stroke-width="7"/><path d="M96 520h20v12H96z" fill="#ffd21f"/>`);
+
+  const defs = (id, a, b) => `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M0 0h300v400H0z" fill="url(#${id})"/>`;
+  const fir = (x, y, s, c) => `<path transform="translate(${x} ${y}) scale(${s})" fill="${c}" d="M0-100q10 26 26 36l-12 1q8 18 24 28l-14 1q6 16 22 30-46 12-92 0 16-14 22-30l-14-1q16-10 24-28l-12-1Q-10-74 0-100z"/>`;
+  const POSTERS = {
+    karpaty: g => `${defs(g, '#ffe3b8', '#ff9a78')}<circle cx="196" cy="128" r="46" fill="#fff4d8"/><path d="M0 210q40-50 74-34 30-52 62-20 36-34 70 14 40-26 94 24v206H0z" fill="#e88a86"/><path d="M0 254q50-44 96-16 48-40 94 2 54-30 110 8v152H0z" fill="#a4587c"/><path d="M0 300q70-40 130-6 70-34 170 12v94H0z" fill="#5c3767"/><path d="M96 262q6 4 14 2l-6 20h-14z" fill="#ffd9a0"/><path d="M88 266l14-14 14 14z" fill="#33204a"/><path d="M0 346q90-30 160 0 80-20 140 8v46H0z" fill="#33204a"/>${fir(38, 372, .9, '#1f1433')}${fir(82, 392, .7, '#1f1433')}${fir(262, 380, 1.1, '#1f1433')}${fir(214, 396, .66, '#1f1433')}<path d="M112 96q8-8 14 0 6-8 14 0M150 78q6-6 10 0 5-6 10 0" fill="none" stroke="#5c3767" stroke-width="3" stroke-linecap="round"/>`,
+    mayak: g => `${defs(g, '#0f5a72', '#8fd6cf')}<path d="M150 104L300 44v104z" fill="#fff3b0" opacity=".75"/><path d="M150 104L0 60v80z" fill="#fff3b0" opacity=".4"/><path d="M0 282h300v118H0z" fill="#0d4a63"/><g stroke="#6cc3c4" stroke-width="4" stroke-linecap="round"><path d="M18 306h52M96 330h36M226 312h58M20 364h44M238 356h40M196 384h52"/></g><path d="M122 132h56l14 178h-84z" fill="#fff"/><path d="M118 176h64l4 40h-72zM111 262h78l3 40h-84z" fill="#e5432f"/><path d="M158 132h20l14 178h-24z" fill="#0d2a3d" opacity=".22"/><path d="M114 124h72v10h-72z" fill="#0d2a3d"/><path d="M130 90h40v34h-40z" fill="#fff3b0"/><path d="M126 90q24-34 48 0z" fill="#e5432f"/><path d="M148 90h4v34h-4z" fill="#0d2a3d"/><path d="M52 330q26-40 66-34 40-14 78 4 40 4 58 40-90 26-202-10z" fill="#23303f"/><path d="M52 330q26-40 66-34-20 20-14 48z" fill="#3e4f61"/><path d="M142 288q8-12 16 0v18h-16z" fill="#0d2a3d"/><path d="M34 250l40 0-8 12H44z" fill="#fff"/><path d="M54 246v-34l20 30z" fill="#fff"/>`,
+    tramvay: g => `${defs(g, '#141a45', '#46408c')}<circle cx="236" cy="62" r="22" fill="#fff0bf"/><path d="M0 120h54V84h46v60h40V96h64v44h42v-32h54v212H0z" fill="#232a63"/><g fill="#ffcf5e">${[[12, 140], [30, 140], [64, 104], [64, 130], [82, 156], [112, 164], [152, 116], [172, 116], [152, 140], [186, 140], [218, 160], [258, 128], [276, 128], [258, 152]].map(([x, y]) => `<path d="M${x} ${y}h9v13h-9z"/>`).join('')}</g><path d="M0 318h300v82H0z" fill="#0d1130"/><path d="M0 172q150 14 300-6M150 178l-20 26" fill="none" stroke="#0d1130" stroke-width="3"/><path d="M38 216q0-16 16-16h196q18 0 22 18l10 60v44H38z" fill="#e23d3d"/><path d="M38 274h243l1 4v44H38z" fill="#b92a35"/><path d="M38 264h240l2 10H38z" fill="#fff0d2"/><g fill="#ffe08a"><path d="M52 216h40v40H52zM100 216h40v40h-40zM196 216h36v40h-36zM240 216h16q8 0 10 8l6 32h-32z"/></g><path d="M148 214h40v104h-40z" fill="#8d1f2d"/><path d="M152 218h15v96h-15zM170 218h14v96h-14z" fill="#ffe08a"/><g fill="#3b1530"><path d="M62 256q0-22 10-22t10 22zM206 256q0-20 9-20t9 20z"/><circle cx="72" cy="230" r="6"/><circle cx="215" cy="232" r="6"/></g><circle cx="272" cy="290" r="6" fill="#fff6d0"/><path d="M278 286l22-6v28l-22-12z" fill="#fff6d0" opacity=".45"/><g fill="#05071c"><circle cx="82" cy="324" r="13"/><circle cx="116" cy="324" r="13"/><circle cx="212" cy="324" r="13"/><circle cx="246" cy="324" r="13"/></g><path d="M0 338h300M0 354h300" stroke="#7d83c9" stroke-width="3"/><path d="M52 366h40v22H52zM152 366h32v28h-32zM196 366h36v18h-36z" fill="#ffe08a" opacity=".28"/>`,
+    sonyahy: g => { const f = (x, y, r) => `<g transform="translate(${x} ${y})">${each(16, i => `<path transform="rotate(${i * 22.5})" d="M0 ${-r * .5}q${r * .26} ${-r * .34} 0 ${-r * .66}q${-r * .26} ${r * .32} 0 ${r * .66}z" fill="${i % 2 ? '#ffc21a' : '#ff9f0f'}"/>`)}<circle r="${r * .56}" fill="#5a2c14"/><circle r="${r * .36}" fill="#7d4320"/><path d="M0 ${-r * .56}a${r * .56} ${r * .56} 0 0 1 0 ${r * 1.12} ${r * .7} ${r * .7} 0 0 0 0 ${-r * 1.12}z" fill="#0003"/></g>`; return `${defs(g, '#2f7fe0', '#a6dcff')}<path d="M30 78q20-24 44-10 24-16 40 10zM196 52q16-18 34-8 20-10 32 8z" fill="#fff"/><path d="M0 344q150-40 300 0v56H0z" fill="#e9b32a"/><g fill="none" stroke="#2f7a35" stroke-width="10"><path d="M146 170q10 120-2 230M66 262q8 70 0 138M236 250q-10 80 2 150"/></g><g fill="#3f9444"><path d="M146 286q34-44 74-26-14 44-74 40zM142 330q-40-36-74-10 22 34 74 24z"/><path d="M238 330q20-26 46-18-10 28-46 30zM66 344q-24-26-50-10 16 24 50 22z"/></g>${f(146, 146, 78)}${f(66, 246, 48)}${f(236, 236, 54)}`; },
+    kit: g => `${defs(g, '#223a7a', '#6f8fd8')}<circle cx="184" cy="122" r="62" fill="#fff3c4"/><circle cx="166" cy="106" r="10" fill="#efdc9c"/><circle cx="204" cy="138" r="14" fill="#efdc9c"/><circle cx="192" cy="92" r="6" fill="#efdc9c"/><g fill="#fff">${[[60, 60], [96, 130], [250, 44], [268, 190], [70, 210], [120, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join('')}</g><path d="M0 0h300v400H0zM34 30v286h232V30z" fill="#f2705a" fill-rule="evenodd"/><path d="M266 30h34v370h-34z" fill="#0000001f"/><path d="M34 22v300q-20-40-12-150Q28 80 34 22zM0 0h96q-8 90-50 142T10 330H0z" fill="#ffe1c9"/><path d="M96 0q-8 90-50 142T10 330q8-120 26-190T60 0z" fill="#f2b99a"/><path d="M14 312h272v22H14z" fill="#fff3e4"/><path d="M14 334h272v10H14z" fill="#c24b3c"/><path d="M128 312q-10-78 34-104-8-22-6-52l18 16q14-6 28 0l18-16q4 30-4 52 38 34 26 104z" fill="#14142c"/><path d="M236 306q34 8 32 50-2 30-22 26 12-32-22-58z" fill="#14142c"/><path d="M132 300q-6-62 30-88" fill="none" stroke="#5b6fb5" stroke-width="4" stroke-linecap="round"/><path d="M70 312l-8-36h44l-8 36z" fill="#2f6f7e"/><path d="M84 276q-26-20-22-50 22 12 22 50zM84 276q0-40 26-52 6 34-26 52z" fill="#3f9444"/>`,
+    mist: g => `${defs(g, '#ffd0d8', '#fff1c9')}<circle cx="84" cy="222" r="40" fill="#ff7f6a"/><path d="M0 236q50-22 100-8t100-6 100 8v40H0z" fill="#d79ab8"/><path d="M0 262h300v138H0z" fill="#6f7fc4"/><path d="M52 268h64l-8 10H60zM60 286h48l-6 8H66zM66 304h36l-5 8H72z" fill="#ff9d86"/><g stroke="#3a3f86" stroke-width="2">${each(9, i => `<path d="M186 ${74 + i * 9}L${176 - i * 21} 246M186 ${74 + i * 9}L${196 + i * 15} 246"/>`)}</g><path d="M176 330l6-272h10l6 272z" fill="#2a2d6b"/><path d="M188 58h4l6 272h-9z" fill="#151743"/><path d="M0 244h300v14H0z" fill="#2a2d6b"/><path d="M0 256h300v5H0z" fill="#151743"/><g fill="#ff7f6a"><path d="M36 236h22v8H36zM236 236h18v8h-18z"/><path d="M110 234h36v10h-36z" fill="#fff"/></g><g stroke="#aeb8ea" stroke-width="4" stroke-linecap="round"><path d="M130 292h30M214 300h54M20 332h44M230 344h40M120 352h34M40 376h60M200 380h64"/></g><path d="M112 326h62q-6 18-20 18h-26q-12 0-16-18z" fill="#fff"/><path d="M128 312h28v14h-28z" fill="#ff7f6a"/><path d="M150 312h6v14h-6z" fill="#c9503f"/>`,
+  };
+  const poster = k => { const g = 'g' + (++n); return svg(300, 400, `<clipPath id="c${g}"><path d="M0 0h300v400H0z"/></clipPath><g clip-path="url(#c${g})">${POSTERS[k](g)}</g>`); };
+
+  const meadow = () => {
+    const bulbs = (x0, y0, x1, y1, sag, k) => { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + sag * 2; return `<path d="M${x0} ${y0}Q${cx} ${cy} ${x1} ${y1}" fill="none" stroke="#072329" stroke-width="3"/>` + each(k, i => { const t = (i + .5) / k, u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1; return `<circle cx="${x.toFixed(1)}" cy="${(y + 9).toFixed(1)}" r="17" fill="#ffe9a8" opacity=".22"/><circle cx="${x.toFixed(1)}" cy="${(y + 9).toFixed(1)}" r="6.5" fill="#fff3c9"/>`; }); };
+    const tree = (x, s, c, d) => `<g transform="translate(${x} 700) scale(${s})"><path d="M-14 0q6-120-4-220h34q-10 110 6 220z" fill="${d}"/><path d="M-150-250q-40-90 40-130 10-90 110-84 90-14 116 74 86 26 52 120-10 74-100 66-50 44-110 6-90 22-108-52z" fill="${c}"/><path d="M40-462q66 6 76 72 86 26 52 120-10 74-100 66-34 30-74 20 100-20 104-110 20-100-58-168z" fill="${d}"/></g>`;
+    const man = (x, y, s, c, h) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-46 74q-6-66 28-76h36q34 10 28 76z" fill="${c}"/><circle cy="-26" r="23" fill="#e9a883"/><path d="${h}" fill="#14191f"/></g>`;
+    const A = 'M-25-22q-4-32 25-32t25 32q2 20-25 20t-25-20z', B = 'M-26-20q-6-36 26-36t26 36q10 40 2 50h-56q-6-20 2-50z';
+    return svg(1440, 800, `<circle cx="1130" cy="150" r="40" fill="#fff3d9"/><path d="M0 560q200-90 420-40t460-30 560 30v280H0z" fill="#e88f7c"/><path d="M0 610q260-80 560-30t880-30v250H0z" fill="#9a6470"/><path d="M0 650q380-60 720-20t720-10v180H0z" fill="#2f5b58"/>
+      ${tree(110, 1.12, '#174b4d', '#0e363c')}${tree(1370, 1.2, '#174b4d', '#0e363c')}
+      <g><path d="M560 396h330v212H560z" fill="#0b2f37"/><path d="M572 408h306v178H572z" fill="#fff6e2"/><path d="M572 540q80-40 150-10t156-16v72H572z" fill="#7fc0b9"/><circle cx="810" cy="462" r="26" fill="#ff8f6b"/><path d="M584 608h16v58h-16zM850 608h16v58h-16z" fill="#0b2f37"/><path d="M540 640h370l26 34H514z" fill="#c07a55"/><path d="M514 674h422v16H514z" fill="#8a4f3a"/></g>
+      ${bulbs(214, 456, 560, 404, 34, 8)}${bulbs(890, 400, 1330, 310, 50, 10)}
+      <path d="M0 706q360-50 740-14t700-14v122H0z" fill="#1d4a48"/>
+      <path d="M352 742l250-10 46 58H316z" fill="#e5533d"/><path d="M400 741l24-1-18 50h-32zM520 736h26l22 54h-34z" fill="#fff3d9" opacity=".85"/><path d="M846 738l270 4 42 48H812z" fill="#ffd27a"/><path d="M900 739h26l-10 51h-34zM1040 741h26l26 49h-34z" fill="#e5533d" opacity=".8"/>
+      ${man(438, 706, 1, '#ff8f6b', B)}${man(530, 702, 1.06, '#0d3a44', A)}${man(934, 708, 1.04, '#fff3d9', A)}${man(1024, 716, .74, '#e5533d', B)}${man(1096, 706, 1, '#7fc0b9', B)}${man(716, 716, .78, '#ffd27a', A)}`, 'preserveAspectRatio="xMidYMax slice"');
+  };
+  return { good, shelf, room, poster, meadow };
+})();
