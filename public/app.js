@@ -2,7 +2,7 @@
 (() => {
   const C = self.Core, $ = id => document.getElementById(id), DAY = C.DAY;
   const BASE = new URL('.', document.currentScript.src), PREVIEW = location.hash === '#preview' && parent !== window;
-  const night = matchMedia('(prefers-color-scheme:dark)');
+  const night = matchMedia('(prefers-color-scheme:dark)'), calm = matchMedia('(prefers-reduced-motion:reduce)');
   let D, D0, lang = 'uk', pic = null, ver, raw = {}, cur, timer, poll, link = null, req = null, here = PREVIEW ? '' : location.hash, lab = null, dark = null, inside = false, entry = null;
 
   /* ---------- дрібне ---------- */
@@ -81,7 +81,7 @@
   function say(f, v) {
     if (v == null) return '';
     switch (f.type) {
-      case 'choice': return f.opts[v] ?? ''; case 'multi': return v.map(i => f.opts[i]).join(', '); case 'contact': return `${v.way === 'Дзвінок' ? D.ui.call : v.way}, ${v.to}`; case 'check': return D.ui.yesWord;
+      case 'choice': case 'wheel': return f.opts[v] ?? ''; case 'multi': return v.map(i => f.opts[i]).join(', '); case 'contact': return `${v.way === 'Дзвінок' ? D.ui.call : v.way}, ${v.to}`; case 'check': return D.ui.yesWord;
       case 'birth': return units(v, 'year'); case 'datetime': return when(v, true); case 'date': return new Date(v + 'T12:00').toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }); default: return String(v);
     }
   }
@@ -131,6 +131,7 @@
       return now.getFullYear() - y - (now < new Date(now.getFullYear(), m - 1, d) ? 1 : 0);
     }
     if (f.type === 'number') return r ? Number(String(r).replace(',', '.')) : null;
+    if (f.type === 'wheel') return r?.i ?? null;
     if (f.type === 'datetime') return r ? new Date(r).getTime() : null;
     if (f.type === 'contact') return { way: r?.way ?? f.opts[0], to: r?.to ?? '' };
     return r ?? null;
@@ -145,18 +146,42 @@
     box.onscroll = () => { num.textContent = `${Math.min(n, at() + 1)} / ${n}`; }; box.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } };
     return h('figure', null, box, n > 1 && h('div', { class: 'gnav' }, h('button', { type: 'button', 'aria-label': '←', onclick: () => step(-1) }, '←'), num, h('button', { type: 'button', 'aria-label': '→', onclick: () => step(1) }, '→')), f.label && h('figcaption', null, f.label));
   }
+  function meter(f, t, v) { // смуга з відсотками: своє число або відповідь людини
+    const n = Math.max(0, Math.min(100, Math.round(f.from ? +v[f.from] || 0 : f.pct))), fill = h('i'), out = h('b', null, n + '%'), secs = calm.matches ? 0 : f.secs || 0, box = h('div', { class: 'meter' + (f.big ? ' big' : ''), role: 'img', 'aria-label': `${t}: ${n}%` }, h('div', null, h('span', null, t), out), h('div', { class: 'bar' }, fill));
+    if (!secs) { fill.style.width = n + '%'; return box; }
+    out.textContent = '0%'; const t0 = performance.now(), step = now => { if (!box.isConnected && now - t0 > 500) return; const k = Math.min(1, Math.max(0, now - t0) / 1000 / secs), x = n * (1 - (1 - k) ** 3); fill.style.width = x + '%'; out.textContent = Math.round(x) + '%'; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); return box;
+  }
+  function wheel(f, src, set) { // барабан: приз вибирає сервер, тут лише докручуємо до нього
+    const pal = dark ?? (D.look.night && night.matches) ? D.look.dark : D.look.light, mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * k + parseInt(b.slice(i, i + 2), 16) * (1 - k)).toString(16).padStart(2, '0')).join('');
+    const cs = [pal.him, pal.her, mix(pal.him, pal.sheet, .35), mix(pal.her, pal.sheet, .4)], n = f.opts.length, sum = f.odds.reduce((a, b) => a + b, 0), color = i => f.tints?.[i] || cs[i === n - 1 && n % 4 === 1 ? 2 : i % 4], NS = 'http://www.w3.org/2000/svg';
+    const el = (tag, p, text) => { const e = document.createElementNS(NS, tag); for (const k in p) e.setAttribute(k, p[k]); if (text) e.textContent = text; return e; }, disc = el('g', {}), svg = el('svg', { viewBox: '-110 -116 220 226', 'aria-hidden': 'true' }), mid = []; let from = 0, tight = false;
+    f.opts.forEach((o, i) => {
+      const a = f.odds[i] / sum * 360, at = d => [Math.sin(d * Math.PI / 180) * 100, -Math.cos(d * Math.PI / 180) * 100].map(x => x.toFixed(2)), [x1, y1] = at(from), [x2, y2] = at(from + a), size = Math.min(12, Math.max(6, a * .42)), room = Math.floor(66 / (size * .56));
+      disc.append(el('path', { d: `M0 0L${x1} ${y1}A100 100 0 ${a > 180 ? 1 : 0} 1 ${x2} ${y2}Z`, fill: color(i), stroke: pal.sheet, 'stroke-width': 1.5 })); mid[i] = from + a / 2; if (a < 13 || o.length > room) tight = true;
+      if (a >= 13) disc.append(el('text', { transform: `rotate(${mid[i] - 90}) translate(92 0)`, 'text-anchor': 'end', 'dominant-baseline': 'central', 'font-size': size, 'font-weight': 700, fill: ink(color(i)) }, o.length > room ? o.slice(0, room - 1) + '…' : o)); from += a;
+    });
+    disc.setAttribute('class', 'disc'); svg.append(disc, el('circle', { r: 100, fill: 'none', stroke: pal.btn, 'stroke-width': 5 }), el('circle', { r: 13, fill: pal.sheet, stroke: pal.btn, 'stroke-width': 4 }), el('path', { d: 'M-10-114h20L0-88z', fill: pal.btn, stroke: pal.sheet, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    const out = h('p', { class: 'won', role: 'status' }), btn = h('button', { type: 'button', id: eid(f), class: 'yes' }, tx(f.ph) || D.ui.spin), turn = deg => { disc.style.transform = `rotate(${deg}deg)`; }, done = i => { btn.hidden = true; out.textContent = fmt(D.ui.prize, { prize: f.opts[i] }); };
+    btn.onclick = async () => {
+      btn.disabled = true; mark(f, ''); let r; try { r = PREVIEW && !lab ? { i: C.draw(f) } : await api('spin', inside ? { ...link, f: f.id } : { ver, f: f.id }); } catch (e) { btn.disabled = false; mark(f, problem(e)); return; }
+      const part = f.odds[r.i] / sum * 360, to = 360 * 6 - mid[r.i] + (Math.random() - .5) * part * .7, end = () => { set(r); done(r.i); self.Fx?.party(D.look.party === 'none' ? 'confetti' : D.look.party, shades()); };
+      if (calm.matches) { turn(to); return end(); } disc.style.transition = 'transform 4.6s cubic-bezier(.12,.72,.08,1)'; disc.getBoundingClientRect(); turn(to); setTimeout(end, 4700);
+    };
+    if (src[f.id]) { turn(-mid[src[f.id].i]); done(src[f.id].i); }
+    return h('div', { class: 'wheel' }, svg, tight && h('ul', null, f.opts.map((o, i) => { const dot = h('i'); dot.style.background = color(i); return h('li', null, dot, o); })), btn, out);
+  }
   function block(f, v = {}) {
     const t = tx(f.label, v), cap = t && h('figcaption', null, t);
     switch (f.type) {
       case 'title': return h('h2', { class: 'bt' }, t); case 'quote': return h('blockquote', { class: 'quote' }, t, f.hint && h('footer', null, tx(f.hint, v))); case 'list': return h('div', null, t && h('p', { class: 'info' }, t), h('ul', { class: 'bl' }, f.opts.map(o => h('li', null, tx(o, v)))));
       case 'photo': return h('figure', { class: f.shape }, f.src && h('img', { src: f.src, alt: t }), cap); case 'gallery': return gallery({ ...f, label: t, srcs: f.srcs || [] }); case 'video': return h('figure', null, h('video', { src: f.src || null, controls: true, playsinline: true, preload: 'metadata' }), cap);
-      case 'audio': return h('figure', null, h('audio', { src: f.src || null, controls: true, preload: 'metadata' }), cap); case 'button': return h('a', { class: 'blink' + (f.main === false ? '' : ' main'), href: /^(https:|tel:|mailto:)/i.test(f.href) ? f.href : null, target: /^https:/i.test(f.href) ? '_blank' : null, rel: 'noopener noreferrer' }, t); case 'line': return h('hr'); default: return h('p', { class: 'info' }, t);
+      case 'audio': return h('figure', null, h('audio', { src: f.src || null, controls: true, preload: 'metadata' }), cap); case 'button': return h('a', { class: 'blink' + (f.main === false ? '' : ' main'), href: /^(https:|tel:|mailto:)/i.test(f.href) ? f.href : null, target: /^https:/i.test(f.href) ? '_blank' : null, rel: 'noopener noreferrer' }, t); case 'bar': return meter(f, t, v); case 'line': return h('hr'); default: return h('p', { class: 'info' }, t);
     }
   }
   const blocks = (list, v) => list?.filter(f => C.holds(f.if, v)).map(f => block(f, v));
   // Поля одного екрана: ті, що за умовою, з'являються і зникають одразу під час відповідей.
   function fieldset(list, src, shown, v, changed) {
-    const nodes = list.map(f => { const n = field(f, src, () => { sync(); changed?.(); }, v); return n; }), sync = () => { const ids = new Set(shown().map(f => f.id)); list.forEach((f, i) => { nodes[i].hidden = !ids.has(f.id); }); }; sync(); return h('div', { class: 'fields' }, nodes);
+    const nodes = list.map(f => { const n = field(f, src, () => { sync(); changed?.(); }, v); return n; }), sync = () => { const ids = new Set(shown().map(f => f.id)); list.forEach((f, i) => { if (f.type === 'bar' && f.from && f.from in src) { const b = block({ ...f, secs: 0 }, { ...v, ...valsOf(list, src) }); nodes[i].replaceWith(b); nodes[i] = b; } nodes[i].hidden = !ids.has(f.id); }); }; sync(); return h('div', { class: 'fields' }, nodes);
   }
   function field(f, src, changed, v) {
     if (C.BLOCKS.has(f.type)) { const n = block(f, v); if (f.half) n.classList.add('half'); return n; }
@@ -180,6 +205,7 @@
       case 'choice': return group('list', h('div', { class: 'ways' }, f.opts.map((o, i) => option('radio', i, val === i, o, () => set(i)))));
       case 'multi': return group('list', h('div', { class: 'ways' }, f.opts.map((o, i) => option('checkbox', i, val?.includes(i), o, e => { const s = new Set(src[f.id] || []); e.target.checked ? s.add(i) : s.delete(i); set([...s]); }))));
       case 'check': return h('div', { class: 'f' + half }, h('label', { class: 'check', for: id }, h('input', { ...desc, type: 'checkbox', checked: !!val, onchange: e => set(e.target.checked) }), h('span', null, lab)), err);
+      case 'wheel': return group('', wheel(f, src, set));
       case 'contact': {
         const now = () => ({ way: f.opts[0], to: '', ...src[f.id] }), name = h('label', { for: id }, TO(now().way)), to = h('input', { ...desc, type: now().way === 'Email' ? 'email' : now().way === 'Telegram' ? 'text' : 'tel', maxlength: 100, placeholder: f.ph || null, value: now().to, oninput: e => set({ ...now(), to: e.target.value }) });
         return group('list', f.opts.length > 1 && h('div', { class: 'ways' }, f.opts.map((w, i) => option('radio', i, now().way === w, w === 'Дзвінок' ? D.ui.call : w, () => { set({ ...now(), way: w }); name.textContent = TO(w); to.type = w === 'Email' ? 'email' : w === 'Telegram' ? 'text' : 'tel'; }))), h('div', { class: 'to' }, name, to));
@@ -201,6 +227,7 @@
     clearInterval(timer); inside = !!R; const now = () => R ? { ...R.vals, ...vals() } : vals(), way = () => { if (R) return C.rest(D, R, vals()); const p = path(), i = p.findIndex(s => s.ask); return i < 0 ? p : p.slice(0, i); }, asks = () => !R && path().some(s => s.ask);
     const list = way(), i = Math.max(0, list.findIndex(s => s.id === id)), s = list[i], steps = list.filter(x => !isPause(x) && !x.stop), pause = isPause(s), prev = list.slice(R ? Math.max(0, list.findIndex(x => x.id === entry)) : 0, i).reverse().find(x => !isPause(x)), v = now(), full = D.screens.find(x => x.id === s.id), shown = () => way().find(x => x.id === s.id)?.fields || s.fields;
     const last = () => way().at(-1)?.id === s.id, over = () => s.stop || (!R && last() && !asks()), keep = () => R ? mem(session, 'more', { id: link?.id, raw }) : draft(), mood = () => pair(now(), R ? R.state === 'yes' ? 'yes' : 'form' : i ? 'form' : 'first'); // over: далі йти нікуди
+    if (R) for (const f of full.fields) if (f.type === 'wheel' && f.id in R.vals) raw[f.id] ??= { i: R.vals[f.id] }; // приз уже випав, вдруге не крутимо
     cur = s.id; scene(s.pic); if (!PREVIEW) keep(); mood();
     const base = s.pct ?? (R ? D.status.sent.pct + (99 - D.status.sent.pct) * (i + 1) / (list.length + 1) : 10 + ((asks() ? D.status.sent.pct : 100) - 10) * i / list.length); prog(base);
     const label = () => s.next || (last() ? R ? D.ui.done : D.ui.finish : D.ui.next), next = h('button', { hidden: over() }, label()), fail = h('p', { class: 'fail', role: 'alert' }), sec = s.seconds > 0 && h('div', { class: 'sec', 'aria-hidden': 'true' }, String(s.seconds)); let left = s.seconds > 0, ready = pause;
@@ -225,7 +252,8 @@
         req = R = r; const l = way(), to = l[l.findIndex(x => x.id === s.id) + 1]; return to ? screen(to.id, false, r) : paint(r);
       }
       const l = way(), to = l[l.findIndex(x => x.id === s.id) + 1]; if (to) return screen(to.id); if (!asks()) return;
-      let r; try { r = await api('create', { ver, vals: vals() }); } catch (e) {
+      let r; try { r = await api('create', { ver, vals: vals(), spins: Object.fromEntries(flat().filter(f => f.type === 'wheel' && raw[f.id]?.t).map(f => [f.id, raw[f.id].t])) }); } catch (e) {
+        if (e.why === 'eSpin') delete raw[e.where]; // квиток прострочився: крутимо ще раз
         if (e.message !== 'field') throw e; const bad = way().find(x => x.fields.some(f => f.id === e.where)); if (!bad) throw e;
         screen(bad.id); mark(bad.fields.find(f => f.id === e.where), explain(bad.fields.find(f => f.id === e.where), e.why)); throw Object.assign(e, { shown: true });
       }

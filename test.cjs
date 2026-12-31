@@ -90,6 +90,20 @@ test('умова після запиту не спирається на те, щ
   const d = C.clean(C.TEMPLATES.full[1]()); d.screens.push({ id: 'z', title: 'z', if: { all: true, rules: [{ f: 'sure', op: 'is', v: 0 }] }, fields: [] }); assert.throws(() => C.clean(d), e => /не зберігає/.test(e.text));
   const { sid } = await adm('create', { from: 'blank' }), { def } = await adm('get', { sid }); def.screens = def.screens.filter(s => !s.ask); assert.equal((await adm('save', { sid, def })).def.screens.length, 1); await adm('toggle', { sid, on: true }); assert.equal((await api('create', { ver: await ver(def.slug), vals: { name: 'x' } })).error, 'stop'); await adm('remove', { sid });
 });
+test('барабан: шанс дорівнює сектору, приз лише з сервера і один раз', async () => {
+  const f = { odds: [1, 3, 6] }, n = [0, 0, 0]; for (let i = 0; i < 20000; i++) n[C.draw(f)]++; n.forEach((x, i) => assert.ok(Math.abs(x / 20000 - f.odds[i] / 10) < .02, String(n)));
+  const { sid } = await adm('create', { from: 'dating' }), { def } = await adm('get', { sid }), w = (id, x) => ({ id, type: 'wheel', label: 'Крутіть', req: true, opts: ['А', '', 'Б'], odds: [1, 5, 0], tints: ['зле', '', '#112233'], show: 'none', ...x });
+  def.screens[3].fields.push(w('w1')); def.screens.push({ id: 'z', title: 'z', fields: [w('w2')] }); const sv = await adm('save', { sid, def }); assert.equal(sv.code, 200, sv.text); assert.deepEqual([sv.def.screens[3].fields[4].opts, sv.def.screens[3].fields[4].odds, sv.def.screens[3].fields[4].tints, sv.def.screens[3].fields[4].show], [['А', 'Б'], [1, 1], ['', '#112233'], 'her']);
+  await adm('toggle', { sid, on: true }); const v = await ver(sv.def.slug), bad = async spins => { const r = await api('create', { ver: v, vals: { ...GOOD, w1: 1 }, spins }); assert.equal(r.why, 'eSpin'); assert.equal(r.where, 'w1'); };
+  await bad(); await bad({ w1: 'a'.repeat(24) }); const other = await api('spin', { ver: v, f: 'w2' }); await bad({ w1: other.t }); assert.equal((await api('spin', { ver: v, f: 'name' })).code, 400);
+  const s = await api('spin', { ver: v, f: 'w1' }), m = await api('create', { ver: v, vals: { ...GOOD, w1: 1 - s.i }, spins: { w1: s.t } }); assert.equal(m.code, 200); assert.equal((await api('view', m)).vals.w1, s.i); await bad({ w1: s.t }); // той самий квиток вдруге не діє
+  const first = (await api('spin', { ...m, f: 'w2' })).i; for (let i = 0; i < 8; i++) assert.equal((await api('spin', { ...m, f: 'w2' })).i, first); assert.equal((await api('spin', { ...m, f: 'w1' })).code, 400); assert.equal((await api('more', { ...m, pass: 'z', vals: { w2: 1 - first } })).vals.w2, first);
+  assert.throws(() => { const d = C.TEMPLATES.blank[1](); d.screens[0].fields.push(w('q', { opts: ['Один'] })); C.clean(d); }, e => /два призи/.test(e.text)); await adm('remove', { sid });
+});
+test('смуга з відсотками: межі й число з відповіді', () => {
+  const go = (x, extra = []) => { const d = C.TEMPLATES.blank[1](); d.screens[0].fields.push(...extra, { id: 'b', type: 'bar', label: 'Готово', ...x }); return C.clean(d).screens[0].fields.at(-1); };
+  assert.deepEqual([go({}).pct, go({ pct: 140 }).pct, go({ pct: 0 }).pct, go({ secs: 99 }).secs], [50, 100, 0, 20]); assert.equal(go({ from: 'n' }, [{ id: 'n', type: 'number', label: 'n' }]).from, 'n'); assert.throws(() => go({ from: 'name' })); assert.throws(() => go({ label: '' }));
+});
 test('блоки перевіряються: файли й посилання', () => {
   const ok = x => { const d = C.TEMPLATES.blank[1](); d.her.blocks = [{ id: 'b1', ...x }]; return C.clean(d).her.blocks[0]; }, bad = x => assert.throws(() => ok(x), JSON.stringify(x)), img = '/img/' + 'a'.repeat(32);
   assert.equal(ok({ type: 'photo', src: img + '.jpg' }).shape, 'auto'); assert.equal(ok({ type: 'button', label: 'Так', href: 'https://example.com/a?b=1' }).main, true); assert.equal(ok({ type: 'text', label: 'x' }).type, 'info'); assert.equal(ok({ type: 'video', src: img + '.mp4' }).src, img + '.mp4');

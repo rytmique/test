@@ -132,3 +132,10 @@ audio{display:block;width:100%;margin-bottom:18px}hr{border:0;height:1.5px;backg
 @media(prefers-reduced-motion:no-preference){.in-fade{animation:fade .45s}.in-slide{animation:slide .4s cubic-bezier(.2,.8,.2,1)}.in-rise{animation:rise .5s cubic-bezier(.2,.8,.2,1)}.in-zoom{animation:zoom .4s cubic-bezier(.2,.8,.2,1)}}
 @keyframes fade{from{opacity:0}}@keyframes slide{from{opacity:0;transform:translateX(56px)}}@keyframes rise{from{opacity:0;transform:translateY(46px)}}@keyframes zoom{from{opacity:0;transform:scale(.92)}}
 body.grab{cursor:grab}body.grab:active{cursor:grabbing}#app{overflow-x:clip}
+/* смуга з відсотками */
+.meter{margin:0 0 20px}.meter>div:first-child{display:flex;justify-content:space-between;gap:14px;margin-bottom:8px;font-weight:600;overflow-wrap:anywhere}.meter b{font-variant-numeric:tabular-nums}.meter .bar i{transition:none;background-size:100% 100%}
+.meter.big .bar{height:26px;border-radius:13px}.meter.big b{font-size:30px;line-height:1;letter-spacing:-.02em}
+/* барабан */
+.wheel{display:grid;justify-items:center;gap:14px}.wheel svg{width:min(100%,340px);height:auto;filter:drop-shadow(0 8px 18px #0003)}.wheel svg text{font-family:var(--font)}.wheel button{flex:none;min-width:60%}
+.wheel ul{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:15px}.wheel li{display:flex;align-items:center;gap:7px}.wheel li i{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid var(--line)}
+.won{margin:0;font:700 calc(22px*var(--size))/1.2 var(--head);text-align:center;overflow-wrap:break-word}.won:empty{display:none}
