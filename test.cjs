@@ -59,6 +59,7 @@ test('сценарій перевіряється', async () => {
   await bad(d => { d.screens[0].fields.push({ id: 'q', type: 'choice', label: 'Ще', opts: ['Один'] }); }, /два варіанти/); await bad(d => { d.screens[0].if = { f: 'name', is: 0 }; }, /умова/); await bad(d => { d.slug = 'Моя сторінка'; }, /Адреса/); await bad(d => { d.slug = 'znayomstvo'; }, /зайнята/); await bad(d => { d.look.scene = 'image'; d.look.image = 'https://evil.example/x.png'; }, /картинку/);
   const d = structuredClone(def); d.look.light.ink = 'red;}'; d.extra = 1; d.screens[0].fields[0].min = 5; const r = await adm('save', { sid, def: d }); assert.equal(r.def.look.light.ink, '#211a2c'); assert.equal(r.def.extra, undefined); assert.equal((await adm('remove', { sid })).code, 200); assert.equal((await adm('remove', { sid: (await adm('list')).main })).code, 400);
 });
+test('100% лише після справжньої відповіді', () => { const d = C.TEMPLATES.dating[1](); d.status.sent.pct = d.status.seen.pct = d.screens[0].pct = 100; const x = C.clean(d); assert.deepEqual([x.status.sent.pct, x.status.seen.pct, x.screens[0].pct, x.status.yes.pct], [99, 99, 99, 100]); });
 test('вік менше 18 не задати', async () => { const d = C.TEMPLATES.dating[1](); d.screens[0].fields[2].min = 12; const x = C.clean(d); assert.equal(x.screens[0].fields[2].min, 18); });
 test('картинки: лише справжні зображення', async () => {
   const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(40)]), h = t => ({ 'Content-Type': t, Cookie: cookie }), r = await api('admin/image', png, h('image/png')); assert.match(r.url, /^\/img\/[0-9a-f]{32}\.png$/);
@@ -71,5 +72,14 @@ test('перезапуск: дані на місці, прострочене з�
 test('сторінки, заголовки, назва для месенджера', async () => {
   for (const u of ['/', '/style.css', '/app.js', '/core.js', '/icon.svg', '/admin', '/admin.js', '/s/znayomstvo']) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'self'/); } for (const u of ['/server.cjs', '/data/', '/index.html', '/nema']) assert.equal((await fetch(base + u, { redirect: 'manual' })).status, 302, u); assert.equal((await fetch(base + '/s/nema')).status, 404);
   const { main } = await adm('list'), { def } = await adm('get', { sid: main }); await adm('save', { sid: main, def: { ...def, title: '<script>$&' } }); assert.match(await (await fetch(base + '/')).text(), /<title>&#60;script&#62;\$&#38;<\/title>/); await adm('save', { sid: main, def });
+});
+test('Railway: адреса з X-Real-IP, попередження без диска', async () => {
+  await stop(); await start({ RAILWAY_PROJECT_ID: 'x' }); await login(); assert.equal((await adm('list')).temporary, true); const b = { ver: await ver(), vals: GOOD };
+  for (let i = 0; i < 12; i++) assert.equal((await api('create', b, { 'X-Real-IP': '20.0.0.' + i, 'X-Forwarded-For': '100.64.0.1' })).code, 200); // різні люди за одним проксі не заважають одне одному
+  await stop(); await start({ RAILWAY_PROJECT_ID: 'x', RAILWAY_VOLUME_MOUNT_PATH: dir, DATA_DIR: '/нема' }); await login(); assert.equal((await adm('list')).temporary, false);
+});
+test('диск належить root: сервер віддає його собі й скидає права', { skip: process.getuid?.() !== 0 && 'потрібен root' }, async () => {
+  await stop(); for (const f of [dir, path.join(dir, 'sc')]) fs.chownSync(f, 0, 0); await start({ RUN_AS: 'nobody' }); await login(); assert.equal((await adm('create', { from: 'blank' })).code, 200);
+  assert.match(fs.readFileSync(`/proc/${srv.pid}/status`, 'utf8'), /^Uid:\s+65534\s+65534/m); assert.equal(fs.statSync(path.join(dir, 'sc')).uid, 65534);
 });
 test('без пароля адмінки немає', async () => { await stop(); await start({ ADMIN_PASSWORD: 'короткий' }); assert.equal((await api('admin/login', { password: 'короткий' })).code, 503); assert.equal((await fetch(base + '/')).status, 200); });

@@ -2,10 +2,13 @@
 // PORT            порт, типово 3000
 // DATA_DIR        папка для даних, типово ./data. На хостингу це має бути постійний диск, інакше все зникне після оновлення.
 // ADMIN_PASSWORD  пароль адмінки (/admin), від 10 знаків. Без нього адмінка вимкнена.
+// RUN_AS          користувач, від якого працювати, якщо запущено від root (у контейнері node)
+// На Railway диск знаходиться сам: досить додати Volume до сервісу.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const { Core, Fail, DAY } = require('./public/core.js');
 
-const DIR = process.env.DATA_DIR || path.join(__dirname, 'data'), PASS = process.env.ADMIN_PASSWORD || '';
+const RAILWAY = !!process.env.RAILWAY_ENVIRONMENT_ID || !!process.env.RAILWAY_PROJECT_ID, VOLUME = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+const DIR = VOLUME || process.env.DATA_DIR || path.join(__dirname, 'data'), PASS = process.env.ADMIN_PASSWORD || '';
 const HOUR = 36e5, IMAGE = { 'image/png': ['png', b => b.readUInt32BE(0) === 0x89504e47], 'image/jpeg': ['jpg', b => b[0] === 0xff && b[1] === 0xd8], 'image/webp': ['webp', b => b.toString('latin1', 8, 12) === 'WEBP'] };
 
 /* ---------- сховище: один запис = один файл ---------- */
@@ -16,7 +19,15 @@ const store = {
   del(kind, id) { fs.rmSync(at(kind, id), { force: true }); },
   list(kind) { return fs.readdirSync(at(kind)).filter(n => n.endsWith('.json')).map(n => n.slice(0, -5)); },
 };
-try { for (const k of ['req', 'ver', 'sc', 'cfg', 'img']) fs.mkdirSync(at(k), { recursive: true }); fs.writeFileSync(path.join(DIR, '.ok'), ''); } catch (e) {
+const KINDS = ['req', 'ver', 'sc', 'cfg', 'img'];
+// Диск хостингу належить root. Тож стартуємо від root, віддаємо папку звичайному користувачу й далі працюємо вже від нього.
+if (process.env.RUN_AS && process.getuid?.() === 0) {
+  const id = f => +require('node:child_process').execFileSync('id', [f, process.env.RUN_AS]).toString(), uid = id('-u'), gid = id('-g'), own = f => { if (fs.lstatSync(f).uid !== uid) fs.lchownSync(f, uid, gid); };
+  fs.mkdirSync(DIR, { recursive: true }); own(DIR); if (fs.existsSync(path.join(DIR, '.ok'))) own(path.join(DIR, '.ok'));
+  for (const k of KINDS) if (fs.existsSync(path.join(DIR, k))) { own(path.join(DIR, k)); for (const f of fs.readdirSync(path.join(DIR, k))) own(path.join(DIR, k, f)); }
+  process.initgroups(process.env.RUN_AS, gid); process.setgid(gid); process.setuid(uid);
+}
+try { for (const k of KINDS) fs.mkdirSync(path.join(DIR, k), { recursive: true }); fs.writeFileSync(path.join(DIR, '.ok'), ''); } catch (e) {
   console.error(`Не можу писати в ${DIR}: ${e.message}. Перевірте DATA_DIR і права на диск.`); process.exit(1);
 }
 const core = Core(store);
@@ -24,8 +35,8 @@ const core = Core(store);
 /* ---------- обмеження частоти ---------- */
 const hits = new Map();
 function limit(what, ip, max, span) { const k = what + ip; let h = hits.get(k); if (!h || h.till < Date.now()) hits.set(k, h = { n: 0, till: Date.now() + span }); if (++h.n > max) throw new Fail(429, 'often'); }
-// Хостинг дописує справжню адресу відвідувача останньою, тож беремо саме її: попередні можна підробити.
-const address = req => (req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
+// Railway дає адресу відвідувача в X-Real-IP. Інші хостинги дописують її останньою в X-Forwarded-For, а попередні можна підробити.
+const address = req => (RAILWAY && req.headers['x-real-ip']) || (req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
 
 /* ---------- вхід в адмінку ---------- */
 const sessions = new Map(), sha = s => crypto.createHash('sha256').update(String(s)).digest();
@@ -63,7 +74,7 @@ async function api(name, req, res) {
       const file = crypto.createHash('sha256').update(b).digest('hex').slice(0, 32) + '.' + kind[0]; fs.writeFileSync(path.join(DIR, 'img', file), b); return { url: '/img/' + file };
     }
     if (!Object.hasOwn(core.admin, act)) throw new Fail(404, 'url');
-    return core.admin[act](await json(req, 4e5));
+    const out = core.admin[act](await json(req, 4e5)); return act === 'list' ? { ...out, temporary: RAILWAY && !VOLUME } : out;
   }
   if (!Object.hasOwn(core.pub, name)) throw new Fail(404, 'url');
   const b = await json(req, 32768);

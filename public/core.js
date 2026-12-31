@@ -91,7 +91,7 @@
 
     const screens = arr(d.screens, 30, 'Екрани').map((s, i) => {
       const where = `Екран ${i + 1}`, fields = arr(s?.fields, 30, where).map(f => field(f, where, true));
-      return { id: /^\w{1,12}$/.test(s?.id) ? s.id : 's' + (i + 1), ...texts(s, { title: [160, 1], lead: [600, 0], note: [600, 0], next: [40, 0] }, where), seconds: Math.round(num(s.seconds, 0, 120, 0)), pct: num(s.pct, 0, 100, null), if: s.if?.f ? { f: String(s.if.f), is: +s.if.is } : null, fields };
+      return { id: /^\w{1,12}$/.test(s?.id) ? s.id : 's' + (i + 1), ...texts(s, { title: [160, 1], lead: [600, 0], note: [600, 0], next: [40, 0] }, where), seconds: Math.round(num(s.seconds, 0, 120, 0)), pct: num(s.pct, 0, 99, null), if: s.if?.f ? { f: String(s.if.f), is: +s.if.is } : null, fields };
     });
     if (!screens.length) no('Додайте хоча б один екран');
     if (new Set(screens.map(s => s.id)).size < screens.length) screens.forEach((s, i) => { s.id = 's' + (i + 1); });
@@ -100,7 +100,8 @@
 
     const her = { ...texts(d.her, { title: [160, 1], lead: [600, 0], note: [600, 0], yes: [40, 1], no: [40, 1], submit: [40, 1], yesTitle: [160, 1], yesText: [600, 0], yesNote: [600, 0], mind: [60, 1], noTitle: [160, 1], noText: [600, 0] }, 'Сторінка отримувача'), fields: arr(d.her?.fields, 20, 'Сторінка отримувача').map(f => field(f, 'Сторінка отримувача', false)) };
     const status = { track: texts(d.status?.track, { created: [60, 1], opened: [60, 1], answered: [60, 1], agreed: [60, 1], refused: [60, 1] }, 'Історія запиту'), count: her.fields.some(f => f.id === d.status?.count && f.type === 'datetime') ? d.status.count : '' };
-    for (const [k, def] of [['sent', 75], ['seen', 85], ['yes', 100], ['no', 100]]) status[k] = { pct: num(d.status?.[k]?.pct, 0, 100, def), ...texts(d.status?.[k], { title: [160, 1], text: [600, 0], line: [80, 0] }, 'Статуси') };
+    for (const [k, def] of [['sent', 75], ['seen', 85], ['yes', 100], ['no', 100]]) status[k] = { pct: num(d.status?.[k]?.pct, 0, k === 'sent' || k === 'seen' ? 99 : 100, def), // 100% лише коли отримувач відповів
+      ...texts(d.status?.[k], { title: [160, 1], text: [600, 0], line: [80, 0] }, 'Статуси') };
 
     const L = d.look || {}, base = THEMES['Захід сонця'], tone = (p, def) => Object.fromEntries(Object.keys(COLORS).map(k => [k, hex(p?.[k], def[k])]));
     const image = tidy(L.image); if (image && !imageOk(image)) no('Вигляд: картинку треба завантажити ще раз');
