@@ -40,8 +40,16 @@
     s.colorScheme = lum(p.sheet) < .2 ? 'dark' : 'light';
     Object.assign(b, { side: L.side, pair: L.circles ? 'on' : 'off', btn: L.btnKind, glass: L.glass < 100 ? 'on' : 'off', align: L.align }); $('load').hidden = !L.bar;
     const svg = $('scene').querySelector('svg'); svg.querySelector('.beard').toggleAttribute('hidden', !L.beard); svg.querySelector('.sun').toggleAttribute('hidden', !L.sun);
+    document.documentElement.dataset.mode = isDark ? 'night' : 'day'; details();
     self.Fx?.air(L.air, [p.him, p.her, p.sun]); tune(); scene(pic);
   }
+  // Вигляд окремих деталей: правила збирає core.js лише з дозволених властивостей.
+  let sheet;
+  function details() {
+    const css = C.detailCss(D.details); if ('adoptedStyleSheets' in document) { if (!sheet) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet = new CSSStyleSheet()]; sheet.replaceSync(css); return; }
+    const old = [...document.styleSheets].find(s => /style\.css/.test(s.href)); if (!old) return; for (; sheet > 0; sheet--) old.deleteRule(old.cssRules.length - 1); sheet = 0; for (const r of css.split('\n')) if (r) { old.insertRule(r, old.cssRules.length); sheet++; } // старі браузери
+  }
+  const spot = at => { document.body.dataset.at = at; };
   const shades = () => { const p = (dark ?? (D.look.night && night.matches)) ? D.look.dark : D.look.light; return [p.him, p.her, p.sun, p.sky2, p.sky3]; };
   // Картинка екрана: своя або спільна для сценарію.
   function scene(own) {
@@ -152,8 +160,8 @@
     out.textContent = '0%'; const t0 = performance.now(), step = now => { if (!box.isConnected && now - t0 > 500) return; const k = Math.min(1, Math.max(0, now - t0) / 1000 / secs), x = n * (1 - (1 - k) ** 3); fill.style.width = x + '%'; out.textContent = Math.round(x) + '%'; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); return box;
   }
   function wheel(f, src, set) { // барабан: приз вибирає сервер, тут лише докручуємо до нього
-    const pal = dark ?? (D.look.night && night.matches) ? D.look.dark : D.look.light, mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * k + parseInt(b.slice(i, i + 2), 16) * (1 - k)).toString(16).padStart(2, '0')).join('');
-    const cs = [pal.him, pal.her, mix(pal.him, pal.sheet, .35), mix(pal.her, pal.sheet, .4)], n = f.opts.length, sum = f.odds.reduce((a, b) => a + b, 0), color = i => f.tints?.[i] || cs[i === n - 1 && n % 4 === 1 ? 2 : i % 4], NS = 'http://www.w3.org/2000/svg';
+    const pal = dark ?? (D.look.night && night.matches) ? D.look.dark : D.look.light;
+    const n = f.opts.length, sum = f.odds.reduce((a, b) => a + b, 0), color = i => f.tints?.[i] || C.shades(pal, i, n), NS = 'http://www.w3.org/2000/svg';
     const el = (tag, p, text) => { const e = document.createElementNS(NS, tag); for (const k in p) e.setAttribute(k, p[k]); if (text) e.textContent = text; return e; }, disc = el('g', {}), svg = el('svg', { viewBox: '-110 -116 220 226', 'aria-hidden': 'true' }), mid = []; let from = 0, tight = false;
     f.opts.forEach((o, i) => {
       const a = f.odds[i] / sum * 360, at = d => [Math.sin(d * Math.PI / 180) * 100, -Math.cos(d * Math.PI / 180) * 100].map(x => x.toFixed(2)), [x1, y1] = at(from), [x2, y2] = at(from + a), size = Math.min(12, Math.max(6, a * .42)), room = Math.floor(66 / (size * .56));
@@ -178,10 +186,10 @@
       case 'audio': return h('figure', null, h('audio', { src: f.src || null, controls: true, preload: 'metadata' }), cap); case 'button': return h('a', { class: 'blink' + (f.main === false ? '' : ' main'), href: /^(https:|tel:|mailto:)/i.test(f.href) ? f.href : null, target: /^https:/i.test(f.href) ? '_blank' : null, rel: 'noopener noreferrer' }, t); case 'bar': return meter(f, t, v); case 'line': return h('hr'); default: return h('p', { class: 'info' }, t);
     }
   }
-  const blocks = (list, v) => list?.filter(f => C.holds(f.if, v)).map(f => block(f, v));
+  const blocks = (list, v) => list?.filter(f => C.holds(f.if, v)).map(f => { const n = block(f, v); n.dataset.f = f.id; return n; });
   // Поля одного екрана: ті, що за умовою, з'являються і зникають одразу під час відповідей.
   function fieldset(list, src, shown, v, changed) {
-    const nodes = list.map(f => { const n = field(f, src, () => { sync(); changed?.(); }, v); return n; }), sync = () => { const ids = new Set(shown().map(f => f.id)); list.forEach((f, i) => { if (f.type === 'bar' && f.from && f.from in src) { const b = block({ ...f, secs: 0 }, { ...v, ...valsOf(list, src) }); nodes[i].replaceWith(b); nodes[i] = b; } nodes[i].hidden = !ids.has(f.id); }); }; sync(); return h('div', { class: 'fields' }, nodes);
+    const nodes = list.map(f => { const n = field(f, src, () => { sync(); changed?.(); }, v); n.dataset.f = f.id; return n; }), sync = () => { const ids = new Set(shown().map(f => f.id)); list.forEach((f, i) => { if (f.type === 'bar' && f.from && f.from in src) { const b = block({ ...f, secs: 0 }, { ...v, ...valsOf(list, src) }); b.dataset.f = f.id; nodes[i].replaceWith(b); nodes[i] = b; } nodes[i].hidden = !ids.has(f.id); }); }; sync(); return h('div', { class: 'fields' }, nodes);
   }
   function field(f, src, changed, v) {
     if (C.BLOCKS.has(f.type)) { const n = block(f, v); if (f.half) n.classList.add('half'); return n; }
@@ -219,8 +227,8 @@
   const draft = () => mem(session, 'draft', { slug: D.slug, raw, cur });
   function about() { // цей текст складається сам із налаштувань полів, тому завжди правдивий
     const by = k => [...new Set(flat().filter(f => !C.BLOCKS.has(f.type) && f.type !== 'check' && !f.quiz && f.show === k).map(f => f.short || f.label))].join(', '), birth = flat().some(f => f.type === 'birth' && f.show !== 'none'), line = (k, o) => fmt(F(k), o);
-    if (!D.screens.some(s => s.ask)) return h('details', null, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, h('p', null, F('aLocal'))));
-    return h('details', null, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, [by('her') && line('aSees', { who: D.ui.recipient, list: by('her') }), by('yes') && line('aYes', { list: by('yes') }), by('none') && line('aNone', { list: by('none') }), birth && F('aBirth'), F('aRefuse'), line('aKeep', { days: units(D.keep, 'day') })].filter(Boolean).map(t => h('p', null, t))));
+    if (!D.screens.some(s => s.ask)) return h('details', { class: 'about' }, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, h('p', null, F('aLocal'))));
+    return h('details', { class: 'about' }, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, [by('her') && line('aSees', { who: D.ui.recipient, list: by('her') }), by('yes') && line('aYes', { list: by('yes') }), by('none') && line('aNone', { list: by('none') }), birth && F('aBirth'), F('aRefuse'), line('aKeep', { days: units(D.keep, 'day') })].filter(Boolean).map(t => h('p', null, t))));
   }
   // R: запит уже створено, і це екрани після нього. Інакше це форма, яка веде до запиту або до останнього екрана.
   function screen(id, same, R = null) {
@@ -228,7 +236,7 @@
     const list = way(), i = Math.max(0, list.findIndex(s => s.id === id)), s = list[i], steps = list.filter(x => !isPause(x) && !x.stop), pause = isPause(s), prev = list.slice(R ? Math.max(0, list.findIndex(x => x.id === entry)) : 0, i).reverse().find(x => !isPause(x)), v = now(), full = D.screens.find(x => x.id === s.id), shown = () => way().find(x => x.id === s.id)?.fields || s.fields;
     const last = () => way().at(-1)?.id === s.id, over = () => s.stop || (!R && last() && !asks()), keep = () => R ? mem(session, 'more', { id: link?.id, raw }) : draft(), mood = () => pair(now(), R ? R.state === 'yes' ? 'yes' : 'form' : i ? 'form' : 'first'); // over: далі йти нікуди
     if (R) for (const f of full.fields) if (f.type === 'wheel' && f.id in R.vals) raw[f.id] ??= { i: R.vals[f.id] }; // приз уже випав, вдруге не крутимо
-    cur = s.id; scene(s.pic); if (!PREVIEW) keep(); mood();
+    cur = s.id; spot(s.id); scene(s.pic); if (!PREVIEW) keep(); mood();
     const base = s.pct ?? (R ? D.status.sent.pct + (99 - D.status.sent.pct) * (i + 1) / (list.length + 1) : 10 + ((asks() ? D.status.sent.pct : 100) - 10) * i / list.length); prog(base);
     const label = () => s.next || (last() ? R ? D.ui.done : D.ui.finish : D.ui.next), next = h('button', { hidden: over() }, label()), fail = h('p', { class: 'fail', role: 'alert' }), sec = s.seconds > 0 && h('div', { class: 'sec', 'aria-hidden': 'true' }, String(s.seconds)); let left = s.seconds > 0, ready = pause;
     const mineLast = mem(local, 'last'), back = prev ? () => screen(prev.id, false, R) : R ? () => paint(R) : null, form = h('form', { class: 'sheet', novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); submit(); } },
@@ -281,41 +289,46 @@
     if (way === 'Дзвінок' || !full) return 'tel:' + (full ? '+' + full : d); return { Telegram: 'https://t.me/+', WhatsApp: 'https://wa.me/', Viber: 'viber://chat?number=%2B' }[way] + full;
   }
   const facts = (list, v, ok = () => true) => list.filter(f => f.id in v && ok(f)).map(f => f.type === 'contact' ? [v[f.id].way === 'Дзвінок' ? D.ui.call : v[f.id].way, v[f.id].to, href(f, v[f.id])] : [f.short || f.label, say(f, v[f.id]), href(f, v[f.id])]);
-  const del = () => twice(D.ui.del, 'text', async () => { await api('delete', link); forget(); stop(D.ui.deleted, D.ui.deletedText, D.ui.again); });
+  const del = () => twice(D.ui.del, 'text del', async () => { await api('delete', link); forget(); stop(D.ui.deleted, D.ui.deletedText, D.ui.again); });
   const fail = () => h('p', { class: 'fail', role: 'alert' });
 
   function sender(r, same) {
     const S = D.status, st = S[r.state], v = { ...r.vals, ...r.re }, alt = other(st.alts, v), todo = C.rest(D, r).find(s => !r.passed?.includes(s.id)), T = S.track, open = r.state === 'sent' || r.state === 'seen', done = r.at[r.state === 'yes' || r.state === 'no' ? r.state : ''];
-    prog(st.pct, st.line); pair(r.vals, r.state); scene(alt.pic || st.pic);
+    prog(st.pct, st.line); pair(r.vals, r.state); spot('m-' + r.state); scene(alt.pic || st.pic);
     const url = `${location.origin}${location.pathname}#v.${link?.id || 'приклад'}.${r.her}`, text = tx(D.share.text, v), enc = encodeURIComponent, out = { target: '_blank', rel: 'noopener noreferrer' };
     const apps = [D.share.telegram && h('a', { ...out, href: `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}` }, 'Telegram'), D.share.viber && h('a', { href: 'viber://forward?text=' + enc(text + ' ' + url) }, 'Viber'), D.share.whatsapp && h('a', { ...out, href: 'https://wa.me/?text=' + enc(text + ' ' + url) }, 'WhatsApp')].filter(Boolean);
-    put(h('section', { class: 'sheet' }, title(tx(alt.title || st.title, v)), para('who', tx(alt.text || st.text, v)),
-      open && [h('div', { class: 'link' }, h('input', { id: 'url', readonly: true, value: url, 'aria-label': F('link'), onfocus: e => e.target.select() }), h('button', { type: 'button', id: 'copy', onclick: e => copy(e.currentTarget, url) }, D.ui.copy)), apps.length > 0 && h('div', { class: 'share' }, apps)],
-      r.state === 'yes' && [r.when > Date.now() && count(r.when), rows(facts(D.her.fields, r.re), 'box')], blocks(st.blocks, v), todo && h('div', { class: 'go gonext' }, h('button', { type: 'button', id: 'more', onclick: () => { if (PREVIEW && !lab) return; entry = todo.id; screen(todo.id, false, req); // «Назад» поверне сюди ж
-        } }, D.ui.more)),
-      h('ol', { class: 'track' }, [[T.created, r.at.sent], [T.opened, r.at.seen], [r.state === 'yes' ? T.agreed : r.state === 'no' ? T.refused : T.answered, done]].map(([x, d]) => h('li', { class: d && 'on' }, x + (d ? ', ' + when(d) : '')))),
-      r.state !== 'no' && h('details', null, h('summary', null, D.ui.mine), h('div', { class: 'in' }, rows(facts(flat(), r.vals)))),
-      h('div', { class: 'go' }, h('button', { type: 'button', class: 'back wide', onclick: e => copy(e.currentTarget, location.href) }, D.ui.save)), para('note', fmt(D.ui.keep, { expires: day(r.expires) })), del(), fail()), same);
+    const part = {
+      link: open && [h('div', { class: 'link' }, h('input', { id: 'url', readonly: true, value: url, 'aria-label': F('link'), onfocus: e => e.target.select() }), h('button', { type: 'button', id: 'copy', onclick: e => copy(e.currentTarget, url) }, D.ui.copy)), apps.length > 0 && h('div', { class: 'share' }, apps)],
+      meet: r.state === 'yes' && [r.when > Date.now() && count(r.when), rows(facts(D.her.fields, r.re), 'box')], blocks: blocks(st.blocks, v),
+      more: todo && h('div', { class: 'go gonext' }, h('button', { type: 'button', id: 'more', onclick: () => { if (PREVIEW && !lab) return; entry = todo.id; screen(todo.id, false, req); } }, D.ui.more)), // «Назад» поверне сюди ж
+      track: h('ol', { class: 'track' }, [[T.created, r.at.sent], [T.opened, r.at.seen], [r.state === 'yes' ? T.agreed : r.state === 'no' ? T.refused : T.answered, done]].map(([x, d]) => h('li', { class: d && 'on' }, x + (d ? ', ' + when(d) : '')))),
+      sum: r.state !== 'no' && h('details', { class: 'sum' }, h('summary', null, D.ui.mine), h('div', { class: 'in' }, rows(facts(flat(), r.vals)))),
+      save: [h('div', { class: 'go' }, h('button', { type: 'button', class: 'back wide', onclick: e => copy(e.currentTarget, location.href) }, D.ui.save)), para('note', fmt(D.ui.keep, { expires: day(r.expires) }))], del: del(),
+    };
+    put(h('section', { class: 'sheet' }, title(tx(alt.title || st.title, v)), para('who', tx(alt.text || st.text, v)), D.order.m.map(k => part[k]), fail()), same);
   }
   const mind = {}; // що вона вже ввела, поки вирішує
   function receiver(r, asking, same) {
     const H = D.her, v = { ...r.vals, ...r.re }, yes = r.state === 'yes', no = r.state === 'no', open = !yes && !no, S = D.status, alt = yes ? other(H.yesAlts, v) : open ? other(H.alts, v) : {};
-    scene(alt.pic || (yes ? H.yesPic : no ? H.noPic : H.pic));
+    spot('v-' + (yes ? 'yes' : no ? 'no' : asking ? 'ask' : 'seen')); scene(alt.pic || (yes ? H.yesPic : no ? H.noPic : H.pic));
     prog(open ? S.seen.pct : S.yes.pct); pair(r.vals, r.state); clearInterval(timer);
     const send = (btn, data) => busy(btn, async () => { try { paint(await api('answer', { ...link, ...data })); } catch (e) { if (e.message === 'done') return paint(await api('view', link)); if (e.message === 'field') { const f = H.fields.find(x => x.id === e.where && !C.BLOCKS.has(x.type)); if (f) { mark(f, explain(f, e.why)); throw Object.assign(e, { shown: true }); } } throw e; } });
     const refuse = (label, cls) => twice(label, cls, async () => paint(await api('answer', { ...link, yes: false })));
     const ask = () => C.flow([{ fields: H.fields }], valsOf(H.fields, mind))[0].fields, letters = flat().filter(f => f.type === 'long' && f.show === 'her' && r.vals[f.id]), agree = h('button', { class: 'yes' }, H.submit);
-    put(h('section', { class: 'sheet' }, title(tx(alt.title || (yes ? H.yesTitle : no ? H.noTitle : H.title), v)), para('who', tx(alt.text || (yes ? H.yesText : no ? H.noText : H.lead), v)), no && blocks(H.noBlocks, v),
-      yes && [r.when > Date.now() && count(r.when), rows([...facts(H.fields, r.re), ...facts(flat(), r.vals, f => f.show === 'yes')], 'box'), blocks(H.yesBlocks, v)],
-      open && [letters.map(f => h('p', { class: 'quote' }, r.vals[f.id])), rows(facts(flat(), r.vals, f => f.show === 'her' && f.row && f.type !== 'long'), 'box'), !asking && blocks(H.blocks, v)],
-      open && !asking && h('div', { class: 'go' }, refuse(H.no, 'back'), h('button', { type: 'button', class: 'yes', onclick: e => H.fields.length ? receiver(r, true, true) : send(e.currentTarget, { yes: true, vals: {} }) }, H.yes)),
-      open && asking && h('form', { novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); if (check(ask(), mind)) send(agree, { yes: true, vals: valsOf(ask(), mind) }); } }, fieldset(H.fields, mind, ask, v), h('div', { class: 'go' }, h('button', { type: 'button', class: 'back', onclick: () => receiver(r, false, true) }, D.ui.back), agree)),
-      para('note', tx(open ? H.note : yes ? H.yesNote : '', v)), yes && refuse(H.mind, 'text'), del(), fail()), same);
+    const part = {
+      meet: yes && [r.when > Date.now() && count(r.when), rows([...facts(H.fields, r.re), ...facts(flat(), r.vals, f => f.show === 'yes')], 'box')],
+      letter: open && letters.map(f => h('p', { class: 'quote' }, r.vals[f.id])), facts: open && rows(facts(flat(), r.vals, f => f.show === 'her' && f.row && f.type !== 'long'), 'box'),
+      blocks: no ? blocks(H.noBlocks, v) : yes ? blocks(H.yesBlocks, v) : !asking && blocks(H.blocks, v),
+      act: open && (asking ? h('form', { novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); if (check(ask(), mind)) send(agree, { yes: true, vals: valsOf(ask(), mind) }); } }, fieldset(H.fields, mind, ask, v), h('div', { class: 'go' }, h('button', { type: 'button', class: 'back', onclick: () => receiver(r, false, true) }, D.ui.back), agree))
+        : h('div', { class: 'go' }, refuse(H.no, 'back no'), h('button', { type: 'button', class: 'yes', onclick: e => H.fields.length ? receiver(r, true, true) : send(e.currentTarget, { yes: true, vals: {} }) }, H.yes))),
+      note: para('note', tx(open ? H.note : yes ? H.yesNote : '', v)), mind: yes && refuse(H.mind, 'text mind'), del: del(),
+    };
+    put(h('section', { class: 'sheet' }, title(tx(alt.title || (yes ? H.yesTitle : no ? H.noTitle : H.title), v)), para('who', tx(alt.text || (yes ? H.yesText : no ? H.noText : H.lead), v)), D.order.v.map(k => part[k]), fail()), same);
     if (asking && !(PREVIEW && !lab)) $('view').querySelector('form input,form textarea')?.focus();
   }
   const bare = () => { const l = (navigator.language || '').slice(0, 2); use(C.clean({ ...C.TEMPLATES.dating[1](), lang: self.LANG_PACKS?.[l] ? l : 'uk' })); }; // сценарій не завантажився: лише оформлення й мова
   function stop(t, text, btn, act = () => { raw = {}; go(''); }) {
-    clearInterval(timer); clearTimeout(poll); $('app').removeAttribute('data-ok'); prog(0); if (!D) bare();
+    clearInterval(timer); clearTimeout(poll); $('app').removeAttribute('data-ok'); prog(0); if (!D) bare(); spot('stop');
     put(h('section', { class: 'sheet' }, title(t), para('who', text), btn && h('div', { class: 'go' }, h('button', { type: 'button', onclick: act }, btn))));
   }
   const forget = () => { if (link && mem(local, 'last')?.hash === `#m.${link.id}.${link.key}`) mem(local, 'last', null); };
@@ -358,11 +371,24 @@
     const now = JSON.stringify([at, D.look.party]), fresh = seen && now !== seen; seen = now;
     if (at.k === 'screen') { const i = def.screens.findIndex(s => s.id === at.id); D.screens.forEach((s, n) => { if (n < i) { s.if = null; s.stop = false; } }); const cutAt = def.screens.findIndex(s => s.ask); if (cutAt >= 0 && i > cutAt) { req = C.fake(D, 'm', 'sent'); screen(at.id, true, req); } else screen(at.id, true); }
     else { const r = C.fake(D, at.k, at.s === 'ask' ? 'seen' : at.s); req = r; at.k === 'm' ? sender(r, true) : receiver(r, at.s === 'ask', true); if (fresh && at.s === 'yes') self.Fx?.party(D.look.party, shades()); }
+    picking = !!m.pick; chosen = m.pick || null; if (chosen === true) chosen = null; document.body.classList.toggle('pick', picking); markSel(); if (m.ask) tell({ now: seenCss(m.ask) });
     if (fresh && D.look.motion !== 'none') $('view').firstChild.classList.add('in-' + D.look.motion);
   });
+  // Вкладка «Деталі»: натискання вибирає частину сторінки, а не діє.
+  let picking = false, chosen = null;
+  const names = Object.entries(C.PARTS).map(([k, [sel]]) => [k, sel.split('::')[0]]).filter(([, s]) => s !== 'body').reverse(), partOf = e => names.find(([k, sel]) => k !== 'optOn' && k !== 'trackOn' && k !== 'trackDot' && e.matches(sel))?.[0];
+  function chain(e) { const out = []; for (; e && e !== document.body && e.nodeType === 1; e = e.parentElement) { const part = partOf(e); if (part && !out.some(x => x.part === part)) out.push({ part, f: e.closest('[data-f]')?.dataset.f || '', el: e }); } return [...out, { part: 'page', f: '', el: document.body }]; }
+  function markSel() { document.querySelectorAll('.d-sel').forEach(e => e.classList.remove('d-sel')); if (!picking || !chosen || chosen.part === 'page') return; const sel = C.PARTS[chosen.part][0].split('::')[0]; document.querySelectorAll(sel).forEach(e => { if (!chosen.f || e.closest('[data-f]')?.dataset.f === chosen.f) e.classList.add('d-sel'); }); }
+  const px = v => Math.round(parseFloat(v) || 0), hexOf = v => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(v); return m && m[4] !== '0' ? '#' + m.slice(1, 4).map(x => (+x).toString(16).padStart(2, '0')).join('') : ''; };
+  function seenCss(part) { const [sel, pseudo] = C.PARTS[part][0].split(/(?=::)/), e = part === 'page' ? document.body : document.querySelector(sel); if (!e) return {}; const s = getComputedStyle(e, pseudo); return { color: hexOf(s.color), bg: hexOf(s.backgroundColor), fs: px(s.fontSize), fw: px(s.fontWeight), lh: Math.round(parseFloat(s.lineHeight) / parseFloat(s.fontSize) * 100) || 120, ls: px(s.letterSpacing), al: { start: 'left', center: 'center', end: 'right', right: 'right' }[s.textAlign] || 'left', bw: px(s.borderTopWidth), bc: hexOf(s.borderTopColor), r: px(s.borderTopLeftRadius), px: px(s.paddingLeft), py: px(s.paddingTop), mt: px(s.marginTop), mb: px(s.marginBottom), h: px(s.height), w: Math.min(100, Math.round(e.offsetWidth / (e.parentElement?.clientWidth || 1) * 100)) || 100, o: Math.round(s.opacity * 100), sh: 0, mx: 0, my: 0, rot: 0, sc: 100, ang: 180, ba: 100 }; }
+  document.addEventListener('mouseover', e => { if (!picking) return; document.querySelectorAll('.d-over').forEach(x => x.classList.remove('d-over')); const c = chain(e.target)[0]; if (c.part !== 'page') c.el.classList.add('d-over'); });
+  for (const t of ['click', 'submit', 'pointerdown', 'mousedown', 'change']) document.addEventListener(t, e => {
+    if (!picking || lab) return; e.preventDefault(); e.stopImmediatePropagation(); if (t !== 'click') return;
+    const list = chain(e.target).map(({ part, f }) => ({ part, f })); tell({ picked: { list, now: seenCss(list[0].part) } });
+  }, true);
   // Картинку можна тягнути мишкою просто в перегляді.
   addEventListener('pointerdown', e => {
-    if (lab || e.pointerType === 'touch' || e.button || !document.body.classList.contains('grab') || e.target.closest('.sheet,.load,button,a')) return; e.preventDefault();
+    if (lab || picking || e.pointerType === 'touch' || e.button || !document.body.classList.contains('grab') || e.target.closest('.sheet,.load,button,a')) return; e.preventDefault();
     const wide = innerWidth >= 1000, p = (pic || D.look.pic)[wide ? 'wide' : 'phone'], x0 = p.x - e.clientX, y0 = p.y - e.clientY, lim = v => Math.round(Math.max(-600, Math.min(600, v)));
     const move = q => { p.x = lim(x0 + q.clientX); p.y = lim(y0 + q.clientY); place(); }, up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); tell({ moved: { x: p.x, y: p.y, wide } }); }; addEventListener('pointermove', move); addEventListener('pointerup', up);
   });

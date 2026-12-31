@@ -46,6 +46,52 @@
     retry: 'Спробувати ще раз', cant: 'Не вдалося відкрити сторінку', none: 'Такої сторінки немає', noneText: 'Перевірте посилання.', closed: 'Сторінка зараз закрита', closedText: 'Нові запити поки не приймаються.', manual: 'Скопіюйте вручну', link: 'Посилання для отримувача', lang: 'Мова',
   };
 
+  // Повідомлення сайту, які адмін може переписати. Текст про дані (ключі a…) сюди не входить.
+  const SYS_TEXT = { often: 'Забагато спроб', full: 'Немає місця для запиту', net: 'Немає зв’язку', old: 'Сторінку оновили', off: 'Запити вимкнено', oops: 'Помилка сайту', retry: 'Кнопка повтору', cant: 'Не відкрилось', none: 'Немає такої сторінки', noneText: 'Немає такої сторінки, пояснення', closed: 'Сценарій вимкнено', closedText: 'Сценарій вимкнено, пояснення', manual: 'Копіювання не вийшло' };
+
+  /* ---------- деталі: вигляд кожної частини сторінки окремо ---------- */
+  // ключ: [що це у сторінці, назва, keep: цю частину не можна сховати]
+  const PARTS = {
+    page: ['body::before', 'Фон сторінки'], scene: ['#scene', 'Місце під картинку'], load: ['.load', 'Прогрес: підкладка'], bar: ['.load .bar', 'Прогрес: лінія'], fill: ['.load .bar i', 'Прогрес: заповнення'], pct: ['#pct', 'Прогрес: відсотки'], line: ['#line', 'Прогрес: підпис'],
+    pair: ['.pair', 'Обидва кружки'], him: ['.dot.him', 'Перший кружок'], her: ['.dot.her', 'Другий кружок'], himT: ['.dot.him b', 'Літери в першому кружку'], herT: ['.dot.her b', 'Літери в другому кружку'],
+    card: ['.sheet', 'Картка', 'keep'], where: ['.where', 'Номер кроку'], h1: ['.sheet h1', 'Заголовок'], lead: ['.lead', 'Текст під заголовком'], who: ['.who', 'Текст під заголовком статусу'], note: ['.note', 'Дрібний текст'], sec: ['.sec', 'Цифра відліку'],
+    fields: ['.fields', 'Усі поля разом'], label: ['.fields label:not(.ways label),.fields legend', 'Назва поля'], hint: ['.fields label i,.fields legend i', 'Підказка поля'], input: ['.fields input:not([type=radio],[type=checkbox]),.fields select,.fields textarea', 'Поле вводу'], opt: ['.ways label', 'Варіант відповіді'], optOn: ['.ways label:has(:checked)', 'Вибраний варіант'], tick: ['.fields input[type=radio],.fields input[type=checkbox]', 'Кружечок або галочка'], err: ['.err', 'Помилка'],
+    next: ['.go button:not(.back,.yes,.no),#more', 'Головна кнопка'], back: ['.go .back:not(.no,.wide)', 'Кнопка назад'], yes: ['.go .yes', 'Кнопка згоди'], no: ['.no', 'Кнопка відмови', 'keep'], mind: ['.mind', 'Кнопка «передумати»', 'keep'], del: ['.del', 'Кнопка видалення', 'keep'], save: ['.go .wide', 'Кнопка посилання на сторінку'],
+    about: ['.about', 'Текст про дані', 'keep'], sum: ['.sum', 'Підсумок запиту'], summary: ['summary', 'Заголовок, що розгортається'], url: ['.link input', 'Посилання'], copy: ['.link button', 'Кнопка копіювання'], share: ['.share a', 'Кнопки месенджерів'], track: ['.track', 'Історія запиту'], trackOn: ['.track .on', 'Історія: виконано'], trackDot: ['.track li::before', 'Історія: кружечки'],
+    time: ['.left', 'Відлік разом'], timeBox: ['.left div', 'Відлік: плашка'], timeN: ['.left b', 'Відлік: число'], timeT: ['.left span', 'Відлік: підпис'], box: ['.box', 'Таблиця відповідей'], row: ['.box div', 'Рядок таблиці'], dt: ['.box dt', 'Таблиця: назва'], dd: ['.box dd', 'Таблиця: відповідь'],
+    quote: ['.quote', 'Лист або цитата'], quoteBy: ['.quote footer', 'Автор цитати'], info: ['.info', 'Текстовий блок'], title: ['.bt', 'Заголовок у тексті'], list: ['.bl', 'Список'], photo: ['figure img:not(.gal img)', 'Фото'], cap: ['figcaption', 'Підпис'], gal: ['.gal img', 'Галерея'], gnav: ['.gnav', 'Галерея: стрілки'], video: ['video', 'Відео'], audio: ['audio', 'Звук'], blink: ['.blink', 'Кнопка з посиланням'], hr: ['hr', 'Лінія'],
+    meter: ['.meter', 'Смуга з відсотками'], meterT: ['.meter span', 'Смуга: підпис'], meterN: ['.meter b', 'Смуга: число'], meterBar: ['.meter .bar', 'Смуга: лінія'], meterFill: ['.meter .bar i', 'Смуга: заповнення'], wheel: ['.wheel svg', 'Барабан'], wheelL: ['.wheel ul', 'Барабан: список призів'], spin: ['.wheel button', 'Кнопка барабана'], won: ['.won', 'Напис із призом'],
+    lang: ['.lang button', 'Перемикач мови'], tune: ['.tune', 'Кнопка музики'], last: ['.last', 'Підказка про свій запит'],
+  };
+  // ключ: [назва, вид, найменше, найбільше, одиниця, група]
+  const PROPS = {
+    color: ['Колір тексту', 'color', 0, 0, '', 'Текст'], ff: ['Шрифт', 'font', 0, 0, '', 'Текст'], fs: ['Розмір', 'num', 8, 140, 'px', 'Текст'], fw: ['Жирність', 'num', 100, 900, '', 'Текст'], lh: ['Висота рядка', 'num', 70, 250, '%', 'Текст'], ls: ['Між літерами', 'num', -5, 20, 'px', 'Текст'], al: ['Вирівнювання', 'pick', { left: 'Ліворуч', center: 'По центру', right: 'Праворуч' }, 0, '', 'Текст'], it: ['Курсив', 'tick', 0, 0, '', 'Текст'], ul: ['Підкреслення', 'tick', 0, 0, '', 'Текст'], up: ['Усі великі літери', 'tick', 0, 0, '', 'Текст'],
+    bg: ['Фон', 'color', 0, 0, '', 'Фон і рамка'], bg2: ['Фон: другий колір переходу', 'color', 0, 0, '', 'Фон і рамка'], ang: ['Напрям переходу', 'num', 0, 360, '°', 'Фон і рамка'], ba: ['Непрозорість фону', 'num', 0, 100, '%', 'Фон і рамка'], bw: ['Товщина рамки', 'num', 0, 20, 'px', 'Фон і рамка'], bc: ['Колір рамки', 'color', 0, 0, '', 'Фон і рамка'], bs: ['Вид рамки', 'pick', { solid: 'Суцільна', dashed: 'Штрихи', dotted: 'Крапки', double: 'Подвійна' }, 0, '', 'Фон і рамка'], r: ['Заокруглення', 'num', 0, 200, 'px', 'Фон і рамка'], sh: ['Тінь', 'num', 0, 80, 'px', 'Фон і рамка'], shc: ['Колір тіні', 'color', 0, 0, '', 'Фон і рамка'],
+    w: ['Ширина', 'num', 5, 100, '%', 'Розмір і відступи'], h: ['Висота, не менше', 'num', 0, 1200, 'px', 'Розмір і відступи'], px: ['Відступ усередині: боки', 'num', 0, 120, 'px', 'Розмір і відступи'], py: ['Відступ усередині: верх і низ', 'num', 0, 120, 'px', 'Розмір і відступи'], mt: ['Відступ зверху', 'num', -300, 500, 'px', 'Розмір і відступи'], mb: ['Відступ знизу', 'num', -300, 500, 'px', 'Розмір і відступи'],
+    mx: ['Зсув убік', 'num', -600, 600, 'px', 'Положення й рух'], my: ['Зсув угору чи вниз', 'num', -600, 600, 'px', 'Положення й рух'], rot: ['Нахил', 'num', -180, 180, '°', 'Положення й рух'], sc: ['Масштаб', 'num', 20, 300, '%', 'Положення й рух'], o: ['Видимість', 'num', 0, 100, '%', 'Положення й рух'], an: ['Анімація', 'pick', { pulse: 'Пульсує', float: 'Гойдається', shake: 'Трясеться', glow: 'Світиться' }, 0, '', 'Положення й рух'], hide: ['Сховати', 'tick', 0, 0, '', 'Положення й рух'],
+  };
+  const KEEP_MIN = { o: 60, fs: 11, sc: 70, w: 30 }; // відмову, видалення й текст про дані людина має бачити
+  function ruleOf(c, keep) {
+    const o = [], put = (k, v) => o.push(`${k}:${v}!important`), low = (k, v) => keep && KEEP_MIN[k] ? Math.max(KEEP_MIN[k], v) : v;
+    if (c.color) put('color', c.color); if (c.ff) put('font-family', FONTS[c.ff][1]); if (c.fs != null) put('font-size', low('fs', c.fs) + 'px'); if (c.fw != null) put('font-weight', c.fw); if (c.lh != null) put('line-height', c.lh / 100); if (c.ls != null) put('letter-spacing', c.ls + 'px'); if (c.al) { put('text-align', c.al); put('justify-items', { left: 'start', center: 'center', right: 'end' }[c.al]); } if (c.it) put('font-style', 'italic'); if (c.ul) put('text-decoration', 'underline'); if (c.up) put('text-transform', 'uppercase');
+    const a = x => c.ba == null ? x : `color-mix(in srgb,${x} ${c.ba}%,transparent)`; if (c.bg) put('background', c.bg2 ? `linear-gradient(${c.ang ?? 180}deg,${a(c.bg)},${a(c.bg2)})` : a(c.bg)); else if (c.ba === 0) put('background', 'none');
+    if (c.bw != null) { put('border-width', c.bw + 'px'); put('border-style', c.bs || 'solid'); } else if (c.bs) put('border-style', c.bs); if (c.bc) put('border-color', c.bc); if (c.r != null) put('border-radius', c.r + 'px'); if (c.sh != null) put('box-shadow', c.sh ? `0 ${Math.round(c.sh / 4)}px ${c.sh}px ${c.shc ? c.shc + '99' : '#00000040'}` : 'none');
+    if (c.w != null) { put('width', low('w', c.w) + '%'); put('max-width', '100%'); put('flex', 'none'); put('margin-inline', c.al === 'left' ? '0 auto' : c.al === 'right' ? 'auto 0' : 'auto'); } if (c.h != null) put('min-height', c.h + 'px'); if (c.px != null) put('padding-inline', c.px + 'px'); if (c.py != null) put('padding-block', c.py + 'px'); if (c.mt != null) put('margin-top', c.mt + 'px'); if (c.mb != null) put('margin-bottom', c.mb + 'px');
+    if (c.mx != null || c.my != null) put('translate', `${c.mx || 0}px ${c.my || 0}px`); if (c.rot != null) put('rotate', c.rot + 'deg'); if (c.sc != null) put('scale', low('sc', c.sc) / 100); if (c.o != null) put('opacity', low('o', c.o) / 100); if (c.an) put('animation', `d-${c.an} ${{ pulse: 1.6, float: 3, shake: 2.4, glow: 2 }[c.an]}s ease-in-out infinite`); if (c.hide && !keep) put('display', 'none');
+    return o.join(';');
+  }
+  // Селектор частини з урахуванням того, де діє правило: екран (at), поле (f), пристрій (dev), час доби (mode).
+  function partSel(x) {
+    const [all, pseudo = ''] = PARTS[x.part][0].split(/(?=::)/), pre = `${x.mode ? `:root[data-mode=${x.mode}] ` : ''}${x.at || all.startsWith('body') ? `body${x.at ? `[data-at="${x.at}"]` : ''}` : ''}`; if (all === 'body') return pre + pseudo;
+    return x.f ? `${pre} [data-f="${x.f}"] :is(${all})${pseudo},${pre} :is(${all})[data-f="${x.f}"]${pseudo}` : `${pre} :is(${all})${pseudo}`;
+  }
+  function detailCss(list) {
+    const rank = x => (x.f ? 8 : 0) + (x.at ? 4 : 0) + (x.dev ? 2 : 0) + (x.mode ? 1 : 0); // точніше правило сильніше за загальне
+    return [...(list || [])].sort((a, b) => rank(a) - rank(b)).map(x => { const css = ruleOf(x.css, PARTS[x.part][2]); if (!css) return ''; const extra = x.part === 'scene' && x.css.h != null ? `;height:${x.css.h}px!important` : '', r = `${partSel(x)}{${css}${extra}}`; return x.dev ? `@media(${x.dev === 'phone' ? 'max-width:999px' : 'min-width:1000px'}){${r}}` : r; }).filter(Boolean).join('\n');
+  }
+  const ORDER = { m: { link: 'Посилання й месенджери', meet: 'Відлік і домовленість', blocks: 'Блоки', more: 'Кнопка «Далі»', track: 'Історія запиту', sum: 'Підсумок запиту', save: 'Посилання на цю сторінку', del: 'Видалення' }, v: { meet: 'Відлік і домовленість', letter: 'Лист', facts: 'Відповіді', blocks: 'Блоки', act: 'Кнопки й форма', note: 'Дрібний текст', mind: '«Передумати»', del: 'Видалення' } };
+  const shades = (p, i, n) => { const mix = (a, b, k) => '#' + [1, 3, 5].map(j => Math.round(parseInt(a.slice(j, j + 2), 16) * k + parseInt(b.slice(j, j + 2), 16) * (1 - k)).toString(16).padStart(2, '0')).join(''); return [p.him, p.her, mix(p.him, p.sheet, .35), mix(p.her, p.sheet, .4)][i === n - 1 && n % 4 === 1 ? 2 : i % 4]; }; // колір сектора барабана
+
   /* ---------- перевірка тексту ---------- */
   // керівні символи й перевертання напрямку тексту: ними підробляють вигляд імен і посилань
   const tidy = v => typeof v === 'string' ? v.normalize('NFC').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim() : '';
@@ -116,14 +162,14 @@
     P(d, ['title']); for (const s of d.screens) { P(s, ['title', 'lead', 'note', 'next']); s.fields.forEach(F); }
     P(d.her, ['title', 'lead', 'note', 'yes', 'no', 'submit', 'yesTitle', 'yesText', 'yesNote', 'mind', 'noTitle', 'noText']); for (const k of ['blocks', 'fields', 'yesBlocks', 'noBlocks']) d.her[k]?.forEach(F); A(d.her.alts); A(d.her.yesAlts);
     for (const k of ['sent', 'seen', 'yes', 'no']) { P(d.status[k], ['title', 'text', 'line']); d.status[k].blocks?.forEach(F); A(d.status[k].alts); }
-    P(d.status.track, Object.keys(d.status.track)); P(d.share, ['text']);
+    P(d.status.track, Object.keys(d.status.track)); P(d.share, ['text']); P(d.sys, Object.keys(d.sys || {}));
   }
   const packs = () => (typeof self !== 'undefined' && self.LANG_PACKS) || {};
   function translate(def, lang) {
     const d = structuredClone(def), tr = def.tr?.[lang] || {}, pack = packs()[lang];
     if (lang !== def.lang) eachText(d, (o, k) => { o[k] = tr[o[k]] || o[k]; });
     for (const k of Object.keys(UI)) { const own = def.ui[k], std = own === UI[k][0]; d.ui[k] = (lang !== def.lang && tr[own]) || (std && pack?.ui[k]) || own; }
-    d.fix = { ...FIX, ...(lang === 'uk' ? {} : packs().en?.fix), ...pack?.fix }; d.now = lang; return d;
+    d.fix = { ...FIX, ...(lang === 'uk' ? {} : packs().en?.fix), ...pack?.fix, ...d.sys }; d.now = lang; return d;
   }
 
   /* ---------- перевірка сценарію з адмінки: лишає тільки відомі поля ---------- */
@@ -213,9 +259,15 @@
     };
     const own = screens.flatMap(s => s.fields), pick = v => (Array.isArray(v) ? v : []).filter(id => own.some(f => f.id === id && f.type === 'text' && f.show === 'her')).slice(0, 2);
     const slug = tidy(d.slug).toLowerCase(); if (!/^[a-z0-9-]{1,40}$/.test(slug)) no('Адреса: лише латинські літери, цифри й дефіс');
+    const spots = new Set(screens.filter(s => !s.ask).map(s => s.id).concat(['m-sent', 'm-seen', 'm-yes', 'm-no', 'v-seen', 'v-ask', 'v-yes', 'v-no'])), details = arr(d.details, 500, 'Деталі').map(x => {
+      if (!Object.hasOwn(PARTS, x?.part) || (x.at && !spots.has(x.at)) || (x.f && !ids.has(x.f))) return null; const css = {}; // деталь прибраного екрана чи поля більше не потрібна
+      for (const [k, [, t, a, b]] of Object.entries(PROPS)) { const v = x.css?.[k]; if (v == null || v === '') continue; const y = t === 'color' ? hex(v, null) : t === 'num' ? num(v, a, b, null) : t === 'font' ? of(FONTS, v, null) : t === 'pick' ? of(a, v, null) : v === true ? true : null; if (y != null) css[k] = y; }
+      if (PARTS[x.part][2]) delete css.hide; return Object.keys(css).length ? { part: x.part, at: x.at || '', f: x.f || '', dev: ['phone', 'wide'].includes(x.dev) ? x.dev : '', mode: ['day', 'night'].includes(x.mode) ? x.mode : '', css } : null;
+    }).filter(Boolean), sorted = k => [...new Set([...(Array.isArray(d.order?.[k]) ? d.order[k] : []), ...Object.keys(ORDER[k])])].filter(x => Object.hasOwn(ORDER[k], x));
     const lang = of(LANGS, d.lang, 'uk'), langs = [...new Set(arr(d.langs, 10, 'Мови'))].filter(x => Object.hasOwn(LANGS, x) && x !== lang);
     const out = {
       v: 3, name: str(d.name, 80, 'Назва сценарію', 1), slug, title: str(d.title, 80, 'Назва вкладки', 1), desc: str(d.desc, 200, 'Опис для месенджерів'), keep: int(d.keep, 1, 90, 30), lang, langs,
+      cover: file(d.cover, 'image', 'Картинка для месенджера'), icon: file(d.icon, 'image', 'Значок вкладки'), details, order: { m: sorted('m'), v: sorted('v') }, sys: Object.fromEntries(Object.keys(SYS_TEXT).map(k => [k, str(d.sys?.[k], 300, 'Повідомлення сайту')]).filter(x => x[1])),
       screens, her, status, look, circle: { his: pick(d.circle?.his), her: pick(d.circle?.her) },
       share: { text: str(d.share?.text, 300, 'Текст для месенджера'), telegram: d.share?.telegram !== false, viber: d.share?.viber !== false, whatsapp: d.share?.whatsapp !== false },
       ui: Object.fromEntries(Object.entries(UI).map(([k, [def]]) => [k, str(d.ui?.[k], 300, 'Дрібні тексти') || def])), tr: {},
@@ -387,5 +439,5 @@
   }
   const memory = () => { const m = {}; const k = x => m[x] ??= new Map(); return { get: (a, id) => { const v = k(a).get(id); return v ? JSON.parse(v) : null; }, put: (a, id, o) => k(a).set(id, JSON.stringify(o)), del: (a, id) => k(a).delete(id), list: a => [...k(a).keys()] }; };
 
-  return { Core, Fail, clean, value, flow, rest, holds, draw, fake, memory, tidy, translate, eachText, upgrade, files, ASK, SHOWN, TYPES, BLOCKS, OPS, STATE, WAYS, COLORS, THEMES, PEOPLE, FONTS, LANGS, MOTION, AIR, PARTY, UI, FIX, TEMPLATES, DAY };
+  return { Core, Fail, clean, value, flow, rest, holds, draw, fake, memory, tidy, translate, eachText, upgrade, files, ASK, SHOWN, TYPES, BLOCKS, OPS, STATE, PARTS, PROPS, ORDER, SYS_TEXT, detailCss, partSel, shades, WAYS, COLORS, THEMES, PEOPLE, FONTS, LANGS, MOTION, AIR, PARTY, UI, FIX, TEMPLATES, DAY };
 });

@@ -109,10 +109,14 @@ const SAFE = {
   'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'SAMEORIGIN', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
 };
-function page(url) {
+function page(url, host = '') {
   if (pages.has(url)) return pages.get(url);
   const s = /^\/(?:s\/([a-z0-9-]{1,40}))?$/.exec(url);
-  if (s) { const d = core.page(s[1]); return { code: d ? 200 : 404, type: TYPES['.html'], body: HTML.replace(/%(title|desc|lang)%/g, (_, k) => esc(d ? d[k] : { title: 'Сторінку не знайдено', lang: 'uk' }[k] || '')) }; } // назва й опис потрібні месенджерам
+  if (s) { // назва, опис і картинка потрібні месенджерам, значок вкладці
+    const d = core.page(s[1]), v = { title: d ? d.title : 'Сторінку не знайдено', desc: d?.desc || '', lang: d?.lang || 'uk', icon: d?.icon || '/icon.svg' };
+    const cover = d?.cover && /^[\w.:-]+$/.test(host) ? `<meta property="og:image" content="https://${host}${esc(d.cover)}">\n<meta name="twitter:card" content="summary_large_image">` : '';
+    return { code: d ? 200 : 404, type: TYPES['.html'], body: HTML.replace(/%(title|desc|lang|icon)%/g, (_, k) => esc(v[k])).replace('%cover%', () => cover) };
+  }
 }
 
 // Фото, музика й відео з диска. Частинами (Range), інакше Safari відео не грає.
@@ -137,7 +141,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
   const file = /^\/img\/([0-9a-f]{32}\.(?:png|jpg|webp|mp3|m4a|ogg|mp4|webm))$/.exec(url); if (file && media(req, res, file[1])) return;
-  const p = page(url);
+  const p = page(url, req.headers.host);
   if (!p) return res.writeHead(302, { Location: '/' }).end();
   res.writeHead(p.code || 200, { ...SAFE, 'Content-Type': p.type, 'Cache-Control': p.cache || 'no-cache' }).end(req.method === 'HEAD' ? undefined : p.body);
 });
