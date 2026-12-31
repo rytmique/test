@@ -42,8 +42,16 @@
     document.body.dataset.scene = L.scene; document.body.dataset.pair = L.circles ? 'on' : 'off'; $('load').hidden = !L.bar;
     const box = $('scene'), svg = box.querySelector('svg'); let img = box.querySelector('img');
     box.hidden = L.scene === 'none'; svg.toggleAttribute('hidden', L.scene !== 'couple'); svg.querySelector('.beard').toggleAttribute('hidden', !L.beard); svg.querySelector('.sun').toggleAttribute('hidden', !L.sun);
-    if (L.scene === 'image') { if (!img) box.append(img = h('img', { alt: '' })); if (img.getAttribute('src') !== L.image) img.src = L.image; } else img?.remove();
+    if (L.scene === 'image') { if (!img) box.append(img = h('img', { alt: '' })); if (img.getAttribute('src') !== L.image) { img.onload = place; img.src = L.image; } place(); } else img?.remove();
   }
+  // На телефоні картинку можна посунути. Якщо вона нижча за своє місце, зверху чи знизу відкривається фон, тож край робимо м'яким.
+  function place() {
+    const img = $('scene').querySelector('img'), s = img?.style; if (!s || !img.naturalWidth) return;
+    const W = $('scene').clientWidth, H = $('scene').clientHeight, y = D.look.imageY || 0; if (innerWidth >= 1000) { s.objectPosition = s.maskImage = s.webkitMaskImage = ''; return; }
+    const tall = Math.max(H, W * img.naturalHeight / img.naturalWidth), top = y - (tall - H) / 2, end = Math.min(H, top + tall);
+    s.objectPosition = `50% calc(50% + ${y}px)`; s.maskImage = s.webkitMaskImage = `linear-gradient(${top > 0 ? `transparent ${top}px,#000 ${top + 36}px` : '#000 0'},#000 ${Math.min(H * .6, end - 90)}px,transparent ${end}px)`;
+  }
+  addEventListener('resize', () => D && place());
   night.addEventListener('change', () => D && look());
 
   /* ---------- підстановка відповідей у тексти: {name} ---------- */
