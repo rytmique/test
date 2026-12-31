@@ -1,7 +1,9 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY index.html style.css app.js icon.svg server.cjs ./
-# Сюди треба під'єднати постійний диск хостингу, інакше запити зникнуть після кожного оновлення.
+COPY server.cjs ./
+COPY public ./public
+# Сюди треба під'єднати постійний диск хостингу, інакше сценарії й запити зникнуть після оновлення.
+# Пароль адмінки задайте на хостингу у змінній ADMIN_PASSWORD, не тут: репозиторій публічний.
 ENV DATA_DIR=/data
 RUN mkdir /data && chown node /data
 USER node
