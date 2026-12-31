@@ -60,6 +60,7 @@ test('сценарій перевіряється', async () => {
   const d = structuredClone(def); d.look.light.ink = 'red;}'; d.extra = 1; d.screens[0].fields[0].min = 5; const r = await adm('save', { sid, def: d }); assert.equal(r.def.look.light.ink, '#211a2c'); assert.equal(r.def.extra, undefined); assert.equal((await adm('remove', { sid })).code, 200); assert.equal((await adm('remove', { sid: (await adm('list')).main })).code, 400);
 });
 test('100% лише після справжньої відповіді', () => { const d = C.TEMPLATES.dating[1](); d.status.sent.pct = d.status.seen.pct = d.screens[0].pct = 100; const x = C.clean(d); assert.deepEqual([x.status.sent.pct, x.status.seen.pct, x.screens[0].pct, x.status.yes.pct], [99, 99, 99, 100]); });
+test('зсув картинки в межах, старі сценарії без нього працюють', () => { const f = v => { const d = C.TEMPLATES.dating[1](); d.look = { imageY: v }; return C.clean(d).look.imageY; }; assert.deepEqual([undefined, 'x', 60.4, -900, 900].map(f), [0, 0, 60, -250, 250]); });
 test('вік менше 18 не задати', async () => { const d = C.TEMPLATES.dating[1](); d.screens[0].fields[2].min = 12; const x = C.clean(d); assert.equal(x.screens[0].fields[2].min, 18); });
 test('картинки: лише справжні зображення', async () => {
   const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(40)]), h = t => ({ 'Content-Type': t, Cookie: cookie }), r = await api('admin/image', png, h('image/png')); assert.match(r.url, /^\/img\/[0-9a-f]{32}\.png$/);

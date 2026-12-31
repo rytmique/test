@@ -106,7 +106,8 @@
     const L = d.look || {}, base = THEMES['Захід сонця'], tone = (p, def) => Object.fromEntries(Object.keys(COLORS).map(k => [k, hex(p?.[k], def[k])]));
     const image = tidy(L.image); if (image && !imageOk(image)) no('Вигляд: картинку треба завантажити ще раз');
     const look = {
-      light: tone(L.light, base[0]), dark: tone(L.dark, base[1]), night: L.night !== false, scene: ['couple', 'image', 'none'].includes(L.scene) ? L.scene : 'couple', image,
+      light: tone(L.light, base[0]), dark: tone(L.dark, base[1]), night: L.night !== false, scene: ['couple', 'image', 'none'].includes(L.scene) ? L.scene : 'couple', image, imageY: Math.round(num(L.imageY, -250, 250, 0)), // зсув картинки на телефоні, px: більше нуля вниз
+     
       people: Object.fromEntries(Object.entries(PEOPLE).map(([k, def]) => [k, hex(L.people?.[k], def)])), beard: L.beard !== false, sun: L.sun !== false,
       font: Object.hasOwn(FONTS, L.font) ? L.font : 'sans', round: num(L.round, 0, 30, 20), size: num(L.size, 80, 130, 100), bar: L.bar !== false, circles: L.circles !== false,
     };
