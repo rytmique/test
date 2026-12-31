@@ -9,7 +9,14 @@ const { Core, Fail, DAY } = require('./public/core.js');
 
 const RAILWAY = !!process.env.RAILWAY_ENVIRONMENT_ID || !!process.env.RAILWAY_PROJECT_ID, VOLUME = process.env.RAILWAY_VOLUME_MOUNT_PATH;
 const DIR = VOLUME || process.env.DATA_DIR || path.join(__dirname, 'data'), PASS = process.env.ADMIN_PASSWORD || '';
-const HOUR = 36e5, IMAGE = { 'image/png': ['png', b => b.readUInt32BE(0) === 0x89504e47], 'image/jpeg': ['jpg', b => b[0] === 0xff && b[1] === 0xd8], 'image/webp': ['webp', b => b.toString('latin1', 8, 12) === 'WEBP'] };
+const HOUR = 36e5;
+// Що можна завантажити: розширення, найбільший розмір, перевірка перших байтів. SVG немає навмисно: у ньому може ховатися код.
+const at4 = (b, i, t) => b.toString('latin1', i, i + t.length) === t;
+const UPLOAD = {
+  'image/png': ['png', 5e6, b => b.readUInt32BE(0) === 0x89504e47], 'image/jpeg': ['jpg', 5e6, b => b[0] === 0xff && b[1] === 0xd8], 'image/webp': ['webp', 5e6, b => at4(b, 0, 'RIFF') && at4(b, 8, 'WEBP')],
+  'audio/mpeg': ['mp3', 15e6, b => at4(b, 0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)], 'audio/mp4': ['m4a', 15e6, b => at4(b, 4, 'ftyp')], 'audio/x-m4a': ['m4a', 15e6, b => at4(b, 4, 'ftyp')], 'audio/ogg': ['ogg', 15e6, b => at4(b, 0, 'OggS')],
+  'video/mp4': ['mp4', 80e6, b => at4(b, 4, 'ftyp')], 'video/webm': ['webm', 80e6, b => b.readUInt32BE(0) === 0x1a45dfa3],
+};
 
 /* ---------- сховище: один запис = один файл ---------- */
 const at = (kind, id = '') => path.join(DIR, kind, id && id + '.json');
@@ -56,6 +63,19 @@ async function json(req, max) {
   return b;
 }
 
+// Файл пишемо на диск частинами, щоб відео не займало пам'ять, а назву беремо з його вмісту.
+async function upload(req) {
+  const kind = UPLOAD[req.headers['content-type']]; if (!kind) throw new Fail(415, 'type'); if (+req.headers['content-length'] > kind[1]) throw new Fail(413, 'size');
+  const tmp = path.join(DIR, 'img', crypto.randomBytes(8).toString('hex') + '.part'), out = fs.createWriteStream(tmp), hash = crypto.createHash('sha256'); let size = 0, head = Buffer.alloc(0);
+  try {
+    const failed = new Promise((_, no) => out.once('error', no)); failed.catch(() => {});
+    for await (const c of req) { if ((size += c.length) > kind[1]) throw new Fail(413, 'size'); if (head.length < 16) { head = Buffer.concat([head, c.subarray(0, 16)]); if (head.length >= 16 && !kind[2](head)) throw new Fail(400, 'type'); } hash.update(c); if (!out.write(c)) await Promise.race([new Promise(ok => out.once('drain', ok)), failed]); }
+    if (head.length < 16) throw new Fail(400, 'type'); await Promise.race([new Promise(ok => out.end(ok)), failed]);
+    const name = hash.digest('hex').slice(0, 32) + '.' + kind[0]; fs.renameSync(tmp, path.join(DIR, 'img', name)); return { url: '/img/' + name };
+  } catch (e) { if (!out.closed) await new Promise(ok => { out.once('close', ok); out.destroy(); }); fs.rmSync(tmp, { force: true }); // спершу дочекатися закриття, інакше файл з'явиться вже після видалення
+    throw e.code === 'ENOSPC' ? new Fail(507, 'space') : e; }
+}
+
 async function api(name, req, res) {
   const ip = address(req);
   if (name.startsWith('admin/')) {
@@ -68,13 +88,9 @@ async function api(name, req, res) {
     }
     guard(req);
     if (act === 'logout') { sessions.delete(token(req)); res.setHeader('Set-Cookie', cookie(req, '', 0)); return {}; }
-    if (act === 'image') {
-      const kind = IMAGE[req.headers['content-type']]; if (!kind) throw new Fail(415, 'type');
-      const b = await read(req, 4e6); if (b.length < 16 || !kind[1](b)) throw new Fail(400, 'type');
-      const file = crypto.createHash('sha256').update(b).digest('hex').slice(0, 32) + '.' + kind[0]; fs.writeFileSync(path.join(DIR, 'img', file), b); return { url: '/img/' + file };
-    }
+    if (act === 'file') return upload(req);
     if (!Object.hasOwn(core.admin, act)) throw new Fail(404, 'url');
-    const out = core.admin[act](await json(req, 4e5)); return act === 'list' ? { ...out, temporary: RAILWAY && !VOLUME } : out;
+    const out = core.admin[act](await json(req, 15e5)); return act === 'list' ? { ...out, temporary: RAILWAY && !VOLUME } : out;
   }
   if (!Object.hasOwn(core.pub, name)) throw new Fail(404, 'url');
   const b = await json(req, 32768);
@@ -84,20 +100,29 @@ async function api(name, req, res) {
 }
 
 /* ---------- сторінки ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 const pages = new Map(fs.readdirSync(path.join(__dirname, 'public')).filter(f => TYPES[path.extname(f)]).map(f => ['/' + f, { type: TYPES[path.extname(f)], body: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
+for (const f of fs.readdirSync(path.join(__dirname, 'public/fonts'))) if (f.endsWith('.woff2')) pages.set('/fonts/' + f, { type: TYPES['.woff2'], body: fs.readFileSync(path.join(__dirname, 'public/fonts', f)), cache: 'public, max-age=2592000' });
 const HTML = pages.get('/index.html').body.toString('utf8'); pages.set('/admin', pages.get('/admin.html')); pages.delete('/index.html'); pages.delete('/admin.html');
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const SAFE = {
   'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'SAMEORIGIN', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
 };
 function page(url) {
   if (pages.has(url)) return pages.get(url);
   const s = /^\/(?:s\/([a-z0-9-]{1,40}))?$/.exec(url);
-  if (s) { const d = core.page(s[1]); return { code: d ? 200 : 404, type: TYPES['.html'], body: HTML.replace(/%(title|desc)%/g, (_, k) => esc(d ? d[k] : k === 'title' ? 'Сторінку не знайдено' : '')) }; } // назва й опис потрібні месенджерам
-  const i = /^\/img\/([0-9a-f]{32}(\.png|\.jpg|\.webp))$/.exec(url);
-  if (i) try { return { type: TYPES[i[2]], body: fs.readFileSync(path.join(DIR, 'img', i[1])), cache: 'public, max-age=31536000, immutable' }; } catch { /* немає такої */ }
+  if (s) { const d = core.page(s[1]); return { code: d ? 200 : 404, type: TYPES['.html'], body: HTML.replace(/%(title|desc|lang)%/g, (_, k) => esc(d ? d[k] : { title: 'Сторінку не знайдено', lang: 'uk' }[k] || '')) }; } // назва й опис потрібні месенджерам
+}
+
+// Фото, музика й відео з диска. Частинами (Range), інакше Safari відео не грає.
+function media(req, res, name) {
+  const full = path.join(DIR, 'img', name); let size; try { size = fs.statSync(full).size; } catch { return false; }
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); let from = 0, to = size - 1, code = 200;
+  if (m && (m[1] || m[2])) { code = 206; if (m[1]) { from = +m[1]; if (m[2]) to = Math.min(to, +m[2]); } else from = Math.max(0, size - +m[2]); if (from > to) return res.writeHead(416, { 'Content-Range': `bytes */${size}` }).end(), true; }
+  res.writeHead(code, { ...SAFE, 'Content-Type': TYPES[path.extname(name)], 'Content-Length': to - from + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable', ...(code === 206 && { 'Content-Range': `bytes ${from}-${to}/${size}` }) });
+  if (req.method === 'HEAD') return res.end(), true;
+  const f = fs.createReadStream(full, { start: from, end: to }); f.on('error', () => res.destroy()); res.on('close', () => f.destroy()); f.pipe(res); return true;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -111,6 +136,7 @@ const server = http.createServer(async (req, res) => {
     return res.writeHead(code, { ...SAFE, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(code === 413 && { Connection: 'close' }) }).end(JSON.stringify(out));
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
+  const file = /^\/img\/([0-9a-f]{32}\.(?:png|jpg|webp|mp3|m4a|ogg|mp4|webm))$/.exec(url); if (file && media(req, res, file[1])) return;
   const p = page(url);
   if (!p) return res.writeHead(302, { Location: '/' }).end();
   res.writeHead(p.code || 200, { ...SAFE, 'Content-Type': p.type, 'Cache-Control': p.cache || 'no-cache' }).end(req.method === 'HEAD' ? undefined : p.body);

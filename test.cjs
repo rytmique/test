@@ -35,7 +35,7 @@ test('погані відповіді не приймаються', async () => 
 });
 test('ліміт на нові запити з однієї адреси', async () => { const h = { 'X-Forwarded-For': '1.2.3.4, 9.9.9.9' }, b = { ver: await ver(), vals: GOOD }; for (let i = 0; i < 10; i++) assert.equal((await api('create', b, h)).code, 200); assert.equal((await api('create', b, { 'X-Forwarded-For': '5.6.7.8, 9.9.9.9' })).code, 429); });
 test('без входу адмінка закрита, пароль не підібрати', async () => {
-  for (const a of ['list', 'save', 'create', 'remove', 'image', 'main', 'toggle', 'get']) assert.equal((await api('admin/' + a, {})).code, 401, a); assert.equal((await api('admin/list', {}, { Cookie: 'admin=' + 'x'.repeat(43) })).code, 401);
+  for (const a of ['list', 'save', 'create', 'remove', 'file', 'main', 'history', 'version', 'toggle', 'get']) assert.equal((await api('admin/' + a, {})).code, 401, a); assert.equal((await api('admin/list', {}, { Cookie: 'admin=' + 'x'.repeat(43) })).code, 401);
   const h = { 'X-Forwarded-For': '7.7.7.7' }; for (let i = 0; i < 10; i++) assert.equal((await api('admin/login', { password: 'x' + i }, h)).code, 403); assert.equal((await api('admin/login', { password: PASS }, h)).code, 429);
   const c = (await api('admin/login', { password: PASS }, { 'X-Forwarded-Proto': 'https' })).cookie; assert.match(c, /HttpOnly; SameSite=Strict/); assert.match(c, /Secure/);
 });
@@ -47,7 +47,7 @@ test('правка сценарію не ламає вже надіслані з
 });
 test('паузи, умови й тести з правильною відповіддю', async () => {
   const { sid } = await adm('create', { from: 'full' }); assert.equal((await api('scenario', { slug: 'povnyi' })).code, 410); await adm('toggle', { sid, on: true });
-  const s = await api('scenario', { slug: 'povnyi' }); assert.equal(s.code, 200); assert.equal(JSON.stringify(s).includes('"right"'), false); assert.equal(s.def.name, undefined);
+  const s = await api('scenario', { slug: 'povnyi' }); assert.equal(s.code, 200); assert.equal(JSON.stringify(s).includes('"right":'), false); assert.equal(s.def.name, undefined);
   assert.equal((await api('check', { ver: s.ver, f: 't1', val: 'ні' })).ok, false); assert.equal((await api('check', { ver: s.ver, f: 't1', val: ' ТЕСТ ' })).ok, true); assert.equal((await api('check', { ver: s.ver, f: 'name', val: 'x' })).code, 400);
   const vals = { ...GOOD, sure: 0, t1: 'тест', t2: 'тест' }, bad = await api('create', { ver: s.ver, vals: { ...vals, t2: 'ні' } }); assert.equal(bad.why, 'eWrong'); const ok = await api('create', { ver: s.ver, vals }); assert.equal(ok.code, 200);
   const r = disk('req', ok.id); assert.equal('t1' in r.vals, false); assert.equal('sure' in r.vals, false);
@@ -56,22 +56,59 @@ test('паузи, умови й тести з правильною відпов�
 test('сценарій перевіряється', async () => {
   const { sid } = await adm('create', { from: 'blank' }), { def } = await adm('get', { sid }), bad = async (f, re) => { const d = structuredClone(def); f(d); const r = await adm('save', { sid, def: d }); assert.equal(r.code, 400); assert.match(r.text, re); };
   await bad(d => { d.screens = []; }, /хоча б один екран/); await bad(d => { d.screens[0].fields[0].label = 'Серія паспорта'; }, /паспорт/); await bad(d => { d.screens[0].lead = 'Введіть CVV'; }, /паспорт, картки/); await bad(d => { d.screens[0].fields.push({ id: 'name', type: 'text', label: 'Ще' }); }, /уже зайнятий/);
-  await bad(d => { d.screens[0].fields.push({ id: 'q', type: 'choice', label: 'Ще', opts: ['Один'] }); }, /два варіанти/); await bad(d => { d.screens[0].if = { f: 'name', is: 0 }; }, /умова/); await bad(d => { d.slug = 'Моя сторінка'; }, /Адреса/); await bad(d => { d.slug = 'znayomstvo'; }, /зайнята/); await bad(d => { d.look.scene = 'image'; d.look.image = 'https://evil.example/x.png'; }, /картинку/);
-  const d = structuredClone(def); d.look.light.ink = 'red;}'; d.extra = 1; d.screens[0].fields[0].min = 5; const r = await adm('save', { sid, def: d }); assert.equal(r.def.look.light.ink, '#211a2c'); assert.equal(r.def.extra, undefined); assert.equal((await adm('remove', { sid })).code, 200); assert.equal((await adm('remove', { sid: (await adm('list')).main })).code, 400);
+  await bad(d => { d.screens[0].fields.push({ id: 'q', type: 'choice', label: 'Ще', opts: ['Один'] }); }, /два варіанти/); await bad(d => { d.screens[0].if = { f: 'name', is: 0 }; }, /умова/); await bad(d => { d.slug = 'Моя сторінка'; }, /Адреса/); await bad(d => { d.slug = 'znayomstvo'; }, /зайнята/); await bad(d => { d.look.pic = { scene: 'image', src: 'https://evil.example/x.png' }; }, /файл/);
+  const d = structuredClone(def); d.look.light.ink = 'red;}'; d.extra = 1; d.screens[0].fields[0].min = 5; d.screens[0].pic = { scene: 'зле' }; const r = await adm('save', { sid, def: d }); assert.equal(r.def.look.light.ink, '#211a2c'); assert.equal(r.def.extra, undefined); assert.equal((await adm('remove', { sid })).code, 200); assert.equal((await adm('remove', { sid: (await adm('list')).main })).code, 400);
 });
 test('100% лише після справжньої відповіді', () => { const d = C.TEMPLATES.dating[1](); d.status.sent.pct = d.status.seen.pct = d.screens[0].pct = 100; const x = C.clean(d); assert.deepEqual([x.status.sent.pct, x.status.seen.pct, x.screens[0].pct, x.status.yes.pct], [99, 99, 99, 100]); });
-test('зсув картинки в межах, старі сценарії без нього працюють', () => { const f = v => { const d = C.TEMPLATES.dating[1](); d.look = { imageY: v }; return C.clean(d).look.imageY; }; assert.deepEqual([undefined, 'x', 60.4, -900, 900].map(f), [0, 0, 60, -250, 250]); });
+test('сценарій першої версії переходить у нову без втрат', () => {
+  const d = C.TEMPLATES.full[1](); d.look = { scene: 'image', image: '/img/' + 'a'.repeat(32) + '.jpg', imageY: 70, round: 8, font: 'serif' }; d.ui = { next: 'Уперед' }; const x = C.upgrade(d);
+  assert.equal(x.v, 2); assert.deepEqual(x.look.pic, { scene: 'image', src: d.look.image, phone: { x: 0, y: 70, z: 100 }, wide: { x: 0, y: 0, z: 100 } }); assert.equal(x.look.btnRound, 8); assert.equal(x.look.head, 'serif'); assert.equal(x.ui.next, 'Уперед');
+  assert.deepEqual(x.screens.find(s => s.id === 'q0').if, { all: true, rules: [{ f: 'sure', op: 'is', v: 1 }] }); assert.equal(x.lang, 'uk'); assert.deepEqual(C.clean(x), x);
+});
+test('умови: екрани, поля, кілька правил, фінал', () => {
+  const f = (id, type, x) => ({ id, type, label: id, ...x }), rule = (f, op, v) => ({ f, op, v }), when = (all, ...rules) => ({ all, rules }), d = C.TEMPLATES.blank[1]();
+  d.screens = [{ id: 'a', title: 'A', fields: [f('c', 'choice', { opts: ['x', 'y'] }), f('m', 'multi', { opts: ['1', '2'] }), f('n', 'number'), f('k', 'check'), f('t', 'text', { if: when(true, rule('c', 'is', 1)) })] }, { id: 'b', title: 'B', if: when(false, rule('m', 'is', 1), rule('n', 'gt', 10)), fields: [f('z', 'text', { req: true })] }, { id: 'e', title: 'E', stop: true, if: when(true, rule('c', 'not', 1), rule('k', 'is', true)), fields: [] }, { id: 'l', title: 'L', if: when(true, rule('z', 'is', 0)), fields: [] }];
+  assert.throws(() => C.clean(d), /scenario/); d.screens[3].if = null; const s = C.clean(d).screens, go = v => C.flow(s, v).map(x => x.id + x.fields.length).join(' ');
+  assert.equal(go({}), 'a4 l0'); assert.equal(go({ c: 1 }), 'a5 l0'); assert.equal(go({ m: [1] }), 'a4 b1 l0'); assert.equal(go({ n: 10 }), 'a4 b1 l0'); assert.equal(go({ n: 9, m: [0] }), 'a4 l0'); assert.equal(go({ c: 0, k: true }), 'a4 e0'); assert.equal(go({ k: true }), 'a4 l0');
+});
+test('зайві відповіді схованих полів не зберігаються, фінал не створює запит', async () => {
+  const { sid } = await adm('create', { from: 'quest' }); await adm('toggle', { sid, on: true }); const v = await ver('kvest'), base = { name: 'А', age: 30, herName: 'Б', msg: 'в', contact: GOOD.contact };
+  const r = await api('create', { ver: v, vals: { ...base, mood: 1, calm: [0], wild: [2], food: 'x', sure: 0 } }); assert.equal(r.code, 200); assert.deepEqual(Object.keys(disk('req', r.id).vals).sort(), ['age', 'contact', 'herName', 'mood', 'msg', 'name', 'wild']);
+  assert.equal((await api('create', { ver: v, vals: { ...base, mood: 1, sure: 1 } })).error, 'stop'); await adm('remove', { sid });
+});
+test('блоки перевіряються: файли й посилання', () => {
+  const ok = x => { const d = C.TEMPLATES.blank[1](); d.her.blocks = [{ id: 'b1', ...x }]; return C.clean(d).her.blocks[0]; }, bad = x => assert.throws(() => ok(x), JSON.stringify(x)), img = '/img/' + 'a'.repeat(32);
+  assert.equal(ok({ type: 'photo', src: img + '.jpg' }).shape, 'auto'); assert.equal(ok({ type: 'button', label: 'Так', href: 'https://example.com/a?b=1' }).main, true); assert.equal(ok({ type: 'text', label: 'x' }).type, 'info'); assert.equal(ok({ type: 'video', src: img + '.mp4' }).src, img + '.mp4');
+  bad({ type: 'photo' }); bad({ type: 'photo', src: img + '.mp4' }); bad({ type: 'photo', src: 'https://x.y/z.jpg' }); bad({ type: 'gallery', srcs: [] }); for (const href of ['javascript:alert(1)', 'http://x.y', 'data:text/html,x', 'https://', '']) bad({ type: 'button', label: 'x', href }); bad({ type: 'info', label: 'Надішліть номер картки' });
+});
+test('переклади: зайві зникають, відсутні лишаються основною мовою', () => {
+  const d = C.TEMPLATES.dating[1](); Object.assign(d, { langs: ['en', 'uk', 'xx'], tr: { en: { 'Розкажіть про себе': 'About you', 'Так, переписуємось': 'Yes, we text', 'нема такого': 'x' }, de: { a: 'b' } } }); const x = C.clean(d), e = C.translate(x, 'en');
+  assert.deepEqual(x.langs, ['en']); assert.deepEqual(Object.keys(x.tr), ['en']); assert.equal(Object.keys(x.tr.en).length, 2); assert.equal(e.screens[0].title, 'About you'); assert.equal(e.screens[3].fields[0].opts[0], 'Yes, we text'); assert.equal(e.screens[1].title, x.screens[1].title); assert.equal(x.screens[0].title, 'Розкажіть про себе');
+});
+test('історія: стару версію можна повернути', async () => {
+  const { sid } = await adm('create', { from: 'blank' }), { def } = await adm('get', { sid }); for (const t of ['Два', 'Три']) await adm('save', { sid, def: { ...def, title: t } });
+  const { list } = await adm('history', { sid }); assert.equal(list.length, 2); assert.equal((await adm('version', { sid, ver: list[0].ver })).def.title, 'Два'); assert.equal((await adm('version', { sid, ver: list[1].ver })).def.title, def.title); assert.equal((await adm('version', { sid, ver: await ver() })).code, 404);
+  const copy = await adm('create', { def: { ...def, title: 'З файлу' } }); assert.equal(copy.code, 200); assert.equal((await adm('create', { def: { x: 1 } })).code, 400); for (const s of [sid, copy.sid]) await adm('remove', { sid: s });
+});
 test('вік менше 18 не задати', async () => { const d = C.TEMPLATES.dating[1](); d.screens[0].fields[2].min = 12; const x = C.clean(d); assert.equal(x.screens[0].fields[2].min, 18); });
-test('картинки: лише справжні зображення', async () => {
-  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(40)]), h = t => ({ 'Content-Type': t, Cookie: cookie }), r = await api('admin/image', png, h('image/png')); assert.match(r.url, /^\/img\/[0-9a-f]{32}\.png$/);
-  const g = await fetch(base + r.url); assert.equal(g.status, 200); assert.equal(g.headers.get('content-type'), 'image/png'); assert.equal((await api('admin/image', Buffer.from('<svg onload=alert(1)>........'), h('image/png'))).code, 400); assert.equal((await api('admin/image', png, h('image/svg+xml'))).code, 415); assert.equal((await fetch(base + '/img/../server.cjs', { redirect: 'manual' })).status, 302);
+test('файли: лише справжні, відео віддається частинами', async () => {
+  const h = t => ({ 'Content-Type': t, Cookie: cookie }), png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(40)]), mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(3e5, 7)]);
+  const r = await api('admin/file', png, h('image/png')); assert.match(r.url, /^\/img\/[0-9a-f]{32}\.png$/); const g = await fetch(base + r.url); assert.equal(g.status, 200); assert.equal(g.headers.get('content-type'), 'image/png'); assert.equal((await g.arrayBuffer()).byteLength, 48);
+  const v = (await api('admin/file', mp4, h('video/mp4'))).url; assert.match(v, /\.mp4$/); const part = async range => { const x = await fetch(base + v, { headers: { Range: range } }); return [x.status, x.headers.get('content-range'), (await x.arrayBuffer()).byteLength]; }, n = mp4.length;
+  assert.deepEqual(await part('bytes=0-1'), [206, `bytes 0-1/${n}`, 2]); assert.deepEqual(await part('bytes=100-'), [206, `bytes 100-${n - 1}/${n}`, n - 100]); assert.deepEqual(await part('bytes=-5'), [206, `bytes ${n - 5}-${n - 1}/${n}`, 5]); assert.deepEqual((await part(`bytes=${n}-`)).slice(0, 2), [416, `bytes */${n}`]);
+  assert.equal((await api('admin/file', Buffer.from('<svg onload=alert(1)>........'), h('image/png'))).code, 400); assert.equal((await api('admin/file', png, h('image/svg+xml'))).code, 415); assert.equal((await api('admin/file', png, h('audio/mpeg'))).code, 400); assert.equal((await api('admin/file', Buffer.alloc(6e6), h('image/png')).catch(() => ({ code: 413 }))).code, 413);
+  assert.equal(fs.readdirSync(path.join(dir, 'img')).filter(f => f.endsWith('.part')).length, 0); assert.equal((await fetch(base + '/img/../server.cjs', { redirect: 'manual' })).status, 302); assert.equal((await fetch(base + '/img/' + 'a'.repeat(32) + '.mp4', { redirect: 'manual' })).status, 302);
 });
 test('перезапуск: дані на місці, прострочене зникає', async () => {
   const a = await make(), b = await make(); await stop(); fs.writeFileSync(path.join(dir, 'req', b.m.id + '.json'), JSON.stringify({ ...disk('req', b.m.id), changed: Date.now() - 31 * C.DAY })); fs.writeFileSync(path.join(dir, 'ver', 'a'.repeat(16) + '.json'), JSON.stringify({ sid: 'x', saved: 1, def: C.clean(C.TEMPLATES.blank[1]()) })); await start();
   assert.equal((await api('view', a.m)).state, 'sent'); assert.equal((await api('view', b.m)).code, 404); assert.equal(on(b.m.id), false); assert.equal(fs.existsSync(path.join(dir, 'ver', 'a'.repeat(16) + '.json')), false); assert.equal((await adm('list')).code, 401); await login();
 });
+test('запит, надісланий до оновлення, працює далі', async () => {
+  const x = await make(), r = disk('req', x.m.id), v = disk('ver', r.ver), old = C.TEMPLATES.dating[1](); Object.assign(old, { keep: 30, ui: Object.fromEntries(Object.entries(C.UI).map(([k, y]) => [k, y[0]])), look: { scene: 'couple', image: '', light: {}, dark: {} } }); fs.writeFileSync(path.join(dir, 'ver', r.ver + '.json'), JSON.stringify({ ...v, def: old }));
+  const a = await api('view', x.v); assert.equal(a.code, 200); assert.equal(a.def.v, 2); assert.equal((await api('answer', { ...x.v, ...YES })).state, 'yes'); assert.equal((await api('view', x.m)).re.place, 'Кав’ярня');
+});
 test('сторінки, заголовки, назва для месенджера', async () => {
-  for (const u of ['/', '/style.css', '/app.js', '/core.js', '/icon.svg', '/admin', '/admin.js', '/s/znayomstvo']) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'self'/); } for (const u of ['/server.cjs', '/data/', '/index.html', '/nema']) assert.equal((await fetch(base + u, { redirect: 'manual' })).status, 302, u); assert.equal((await fetch(base + '/s/nema')).status, 404);
+  for (const u of ['/', '/style.css', '/app.js', '/core.js', '/langs.js', '/fx.js', '/fonts.css', '/fonts/rubik-cyrillic.woff2', '/icon.svg', '/admin', '/admin.js', '/s/znayomstvo']) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'self'/); } for (const u of ['/server.cjs', '/data/', '/index.html', '/nema']) assert.equal((await fetch(base + u, { redirect: 'manual' })).status, 302, u); assert.equal((await fetch(base + '/s/nema')).status, 404);
   const { main } = await adm('list'), { def } = await adm('get', { sid: main }); await adm('save', { sid: main, def: { ...def, title: '<script>$&' } }); assert.match(await (await fetch(base + '/')).text(), /<title>&#60;script&#62;\$&#38;<\/title>/); await adm('save', { sid: main, def });
 });
 test('Railway: адреса з X-Real-IP, попередження без диска', async () => {

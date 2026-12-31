@@ -2,9 +2,8 @@
 (() => {
   const C = self.Core, $ = id => document.getElementById(id), DAY = C.DAY;
   const BASE = new URL('.', document.currentScript.src), PREVIEW = location.hash === '#preview' && parent !== window;
-  const M = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
   const night = matchMedia('(prefers-color-scheme:dark)');
-  let D, ver, raw = {}, cur, timer, poll, link = null, req = null, here = PREVIEW ? '' : location.hash, lab = null, dark = null;
+  let D, D0, lang = 'uk', pic = null, ver, raw = {}, cur, timer, poll, link = null, req = null, here = PREVIEW ? '' : location.hash, lab = null, dark = null;
 
   /* ---------- дрібне ---------- */
   function h(tag, p, ...kids) {
@@ -12,17 +11,18 @@
     for (const [k, v] of Object.entries(p || {})) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on') || k === 'value' || k === 'checked') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
     e.append(...kids.flat(9).filter(x => x != null && x !== false && x !== '')); return e;
   }
-  const two = n => String(n).padStart(2, '0'), word = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
-  const when = (t, long) => new Date(t).toLocaleString('uk-UA', { day: 'numeric', month: 'long', ...(long && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' });
-  const day = t => new Date(t).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' });
+  const two = n => String(n).padStart(2, '0');
+  const unit = (n, u) => new Intl.NumberFormat(lang, { style: 'unit', unit: u, unitDisplay: 'long' }).formatToParts(n), units = (n, u) => unit(n, u).map(x => x.value).join('');
+  const when = (t, long) => new Date(t).toLocaleString(lang, { day: 'numeric', month: 'long', ...(long && { weekday: 'long' }), hour: '2-digit', minute: '2-digit' });
+  const day = t => new Date(t).toLocaleDateString(lang, { day: 'numeric', month: 'long' });
   const localTime = t => { const d = new Date(t); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`; };
   // У приватному режимі доступ до сховища може кидати помилку, а в перегляді воно не потрібне.
   const mem = (box, k, v) => { if (PREVIEW) return null; try { const s = box(); if (v === undefined) return JSON.parse(s.getItem(k)); if (v === null) s.removeItem(k); else s.setItem(k, JSON.stringify(v)); } catch { return null; } };
   const session = () => sessionStorage, local = () => localStorage;
   const go = hash => { if (PREVIEW) { here = hash; route(); } else if (location.hash === hash || (!hash && !location.hash)) route(); else location.hash = hash; };
 
-  const NET = { often: 'Забагато спроб. Зачекайте трохи й повторіть.', full: 'Зараз не можемо прийняти новий запит. Спробуйте пізніше.', net: 'Немає зв’язку з сайтом. Перевірте інтернет і спробуйте ще раз.', old: 'Сторінку щойно оновили. Перезавантажте її, введене збережеться.', off: 'Зараз нові запити не приймаються.' };
-  const problem = e => NET[e.message] || 'На сайті сталася помилка. Спробуйте ще раз.';
+  const F = k => (D?.fix || { ...C.FIX, ...self.LANG_PACKS?.[(navigator.language || '').slice(0, 2)]?.fix })[k];
+  const problem = e => ['often', 'full', 'net', 'old', 'off'].includes(e.message) ? F(e.message) : F('oops');
   async function api(name, data) {
     if (lab) try { return structuredClone(lab.pub[name](structuredClone(data))); } catch (e) { throw Object.assign(new Error(e.message), e.more); }
     let res, out;
@@ -35,32 +35,54 @@
   const lum = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, x, i) => s + x * [.2126, .7152, .0722][i], 0);
   const ink = c => 1.05 / (lum(c) + .05) >= 4.4 ? '#ffffff' : '#17131e'; // білий текст лише там, де його видно
   function look() {
-    const L = D.look, isDark = dark ?? (L.night && night.matches), p = isDark ? L.dark : L.light, s = document.documentElement.style;
-    for (const [k, v] of Object.entries({ ...p, ...L.people })) s.setProperty('--' + k, v);
-    s.setProperty('--himInk', ink(p.him)); s.setProperty('--herInk', ink(p.her)); s.setProperty('--font', C.FONTS[L.font]); s.setProperty('--r', L.round + 'px'); s.setProperty('--size', L.size / 100);
-    s.setProperty('--blend', lum(p.sheet) < .2 ? 'screen' : 'multiply'); s.colorScheme = lum(p.sheet) < .2 ? 'dark' : 'light';
-    document.body.dataset.scene = L.scene; document.body.dataset.pair = L.circles ? 'on' : 'off'; $('load').hidden = !L.bar;
-    const box = $('scene'), svg = box.querySelector('svg'); let img = box.querySelector('img');
-    box.hidden = L.scene === 'none'; svg.toggleAttribute('hidden', L.scene !== 'couple'); svg.querySelector('.beard').toggleAttribute('hidden', !L.beard); svg.querySelector('.sun').toggleAttribute('hidden', !L.sun);
-    if (L.scene === 'image') { if (!img) box.append(img = h('img', { alt: '' })); if (img.getAttribute('src') !== L.image) { img.onload = place; img.src = L.image; } place(); } else img?.remove();
+    const L = D.look, isDark = dark ?? (L.night && night.matches), p = isDark ? L.dark : L.light, s = document.documentElement.style, b = document.body.dataset;
+    for (const [k, v] of Object.entries({ ...p, ...L.people, himInk: ink(p.him), herInk: ink(p.her), font: C.FONTS[L.font][1], head: C.FONTS[L.head][1], text: L.text / 100, r: L.round + 'px', size: L.size / 100, br: L.btnRound + 'px', bh: { s: '44px', m: '52px', l: '62px' }[L.btnSize], glass: L.glass + '%', blend: lum(p.sheet) < .2 ? 'screen' : 'multiply' })) s.setProperty('--' + k, v);
+    s.colorScheme = lum(p.sheet) < .2 ? 'dark' : 'light';
+    Object.assign(b, { side: L.side, pair: L.circles ? 'on' : 'off', btn: L.btnKind, glass: L.glass < 100 ? 'on' : 'off', align: L.align }); $('load').hidden = !L.bar;
+    const svg = $('scene').querySelector('svg'); svg.querySelector('.beard').toggleAttribute('hidden', !L.beard); svg.querySelector('.sun').toggleAttribute('hidden', !L.sun);
+    self.Fx?.air(L.air, [p.him, p.her, p.sun]); tune(); scene(pic);
   }
-  // На телефоні картинку можна посунути. Якщо вона нижча за своє місце, зверху чи знизу відкривається фон, тож край робимо м'яким.
+  const shades = () => { const p = (dark ?? (D.look.night && night.matches)) ? D.look.dark : D.look.light; return [p.him, p.her, p.sun, p.sky2, p.sky3]; };
+  // Картинка екрана: своя або спільна для сценарію.
+  function scene(own) {
+    pic = own || null; const p = pic || D.look.pic, box = $('scene'), photo = box.querySelector('.photo'); let img = photo.firstChild;
+    document.body.dataset.scene = p.scene; box.hidden = p.scene === 'none'; box.querySelector('svg').toggleAttribute('hidden', p.scene !== 'couple'); photo.hidden = p.scene !== 'image'; document.body.classList.toggle('grab', PREVIEW && !lab && p.scene === 'image');
+    if (p.scene !== 'image') return; if (!img) photo.append(img = h('img', { alt: '', onload: () => place() })); if (img.getAttribute('src') !== p.src) img.src = p.src; place();
+  }
+  // Масштаб і зсув картинки. Там, де вона не дістає до краю, відкривається фон, тож край робимо м'яким.
   function place() {
-    const img = $('scene').querySelector('img'), s = img?.style; if (!s || !img.naturalWidth) return;
-    const W = $('scene').clientWidth, H = $('scene').clientHeight, y = D.look.imageY || 0; if (innerWidth >= 1000) { s.objectPosition = s.maskImage = s.webkitMaskImage = ''; return; }
-    const tall = Math.max(H, W * img.naturalHeight / img.naturalWidth), top = y - (tall - H) / 2, end = Math.min(H, top + tall);
-    s.objectPosition = `50% calc(50% + ${y}px)`; s.maskImage = s.webkitMaskImage = `linear-gradient(${top > 0 ? `transparent ${top}px,#000 ${top + 36}px` : '#000 0'},#000 ${Math.min(H * .6, end - 90)}px,transparent ${end}px)`;
+    const photo = $('scene').querySelector('.photo'), img = photo.firstChild; if (!D || !img?.naturalWidth || photo.hidden) return;
+    const big = innerWidth >= 1000, p = pic || D.look.pic, { x, y, z } = big ? p.wide : p.phone, W = photo.clientWidth, H = photo.clientHeight, k = Math.max(W / img.naturalWidth, H / img.naturalHeight) * z / 100, w = img.naturalWidth * k, t = img.naturalHeight * k;
+    const left = (W - w) / 2 + x, top = (H - t) / 2 + y, right = Math.min(W, left + w), end = Math.min(H, top + t), low = !big || D.look.side === 'center';
+    Object.assign(img.style, { width: w + 'px', height: t + 'px', transform: `translate(${left}px,${top}px)` });
+    const edge = (dir, a, b, full, from) => `linear-gradient(${dir},${a > .5 ? `transparent ${a}px,#000 ${a + 36}px` : '#000 0'},#000 ${from}px,${b < full - .5 || from < b - 61 ? `transparent ${b}px` : `#000 ${b}px`})`;
+    const m = [edge('to bottom', top, end, H, low ? Math.min(H * .6, end - 90) : end - 60), edge('to right', left, right, W, right - 60)].join(','); Object.assign(photo.style, { maskImage: m, webkitMaskImage: m, maskComposite: 'intersect', webkitMaskComposite: 'source-in' });
   }
   addEventListener('resize', () => D && place());
+  // Музику вмикає лише сама людина: браузери не дають сайтам грати без дозволу.
+  let song;
+  function tune() {
+    const src = D.look.music; let b = document.querySelector('.tune'); if (!src) { song?.pause(); song = null; b?.remove(); return; }
+    if (!b) document.body.append(b = h('button', { type: 'button', class: 'tune' })); if (song?.getAttribute('src') !== src) { song?.pause(); song = h('audio', { src, loop: true, preload: 'none' }); song.volume = .6; }
+    const say = () => { const t = song.paused ? D.ui.musicOn : D.ui.musicOff; b.replaceChildren('♪', h('span', null, ' ' + t)); b.setAttribute('aria-label', t); b.title = t; b.setAttribute('aria-pressed', String(!song.paused)); }; song.onplay = song.onpause = say; b.onclick = () => song.paused ? song.play().catch(() => {}) : song.pause(); say();
+  }
   night.addEventListener('change', () => D && look());
+
+  /* ---------- мова ---------- */
+  function use(def, v) {
+    if (def) { D0 = def; if (v) ver = v; const all = [def.lang, ...def.langs], mine = mem(local, 'lang'); if (!PREVIEW) lang = [mine, ...(navigator.languages || [])].map(x => (x || '').slice(0, 2)).find(x => all.includes(x)) || def.lang; else if (!all.includes(lang)) lang = def.lang; }
+    D = C.translate(D0, lang); document.documentElement.lang = lang; if (!PREVIEW) document.title = D.title; look();
+    if (def && !PREVIEW) for (const f of C.files({ screens: def.screens.map(s => s.pic), her: [def.her.pic, def.her.yesPic], st: [def.status.sent.pic] })) new Image().src = f; // щоб картинки наступних екранів не блимали
+  }
+  const chooser = () => D.langs.length > 0 && h('nav', { class: 'lang', 'aria-label': F('lang') }, [D.lang, ...D.langs].map(l => h('button', { type: 'button', lang: l, 'aria-pressed': String(l === lang), onclick: () => { lang = l; mem(local, 'lang', l); use(); req ? paint({ ...req, def: null }, true) : screen(cur, true); } }, C.LANGS[l])));
 
   /* ---------- підстановка відповідей у тексти: {name} ---------- */
   const allFields = () => [...D.screens.flatMap(s => s.fields), ...D.her.fields];
   function say(f, v) {
     if (v == null) return '';
     switch (f.type) {
-      case 'choice': return f.opts[v] ?? ''; case 'multi': return v.map(i => f.opts[i]).join(', '); case 'contact': return `${v.way}, ${v.to}`; case 'check': return 'Так';
-      case 'birth': return `${v} ${word(v, 'рік', 'роки', 'років')}`; case 'datetime': return when(v, true); case 'date': return new Date(v + 'T12:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }); default: return String(v);
+      case 'choice': return f.opts[v] ?? ''; case 'multi': return v.map(i => f.opts[i]).join(', '); case 'contact': return `${v.way === 'Дзвінок' ? D.ui.call : v.way}, ${v.to}`; case 'check': return D.ui.yesWord;
+      case 'birth': return units(v, 'year'); case 'datetime': return when(v, true); case 'date': return new Date(v + 'T12:00').toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' }); default: return String(v);
     }
   }
   function tx(text, vals = {}) {
@@ -76,9 +98,10 @@
     $('i1').textContent = a(D.circle.his) || D.ui.you; $('i2').textContent = a(D.circle.her) || D.ui.who; $('app').toggleAttribute('data-ok', state === 'yes'); $('app').toggleAttribute('data-near', state !== 'first');
   }
   function put(node, same) {
-    $('view').replaceChildren(node); if (same || (PREVIEW && !lab)) return;
+    const box = $('view'), nav = chooser(); if (!same && D?.look.motion !== 'none') node.classList.add('in-' + D?.look.motion); box.replaceChildren(node); if (nav) box.append(nav); if (same || (PREVIEW && !lab)) return;
     scrollTo(0, 0); node.querySelector('h1')?.focus({ preventScroll: true });
   }
+  const other = (alts, v) => alts?.find(a => C.holds(a.if, v)) || {}; // інший текст для певних відповідей
   const title = t => h('h1', { tabindex: -1 }, t), para = (cls, t) => t && h('p', { class: cls }, t);
   const rows = (list, cls) => { list = list.filter(r => r[1]); return list.length ? h('dl', { class: cls }, list.map(([k, t, href]) => h('div', null, h('dt', null, k), h('dd', null, href ? h('a', { href }, t) : t)))) : null; };
   const failOf = b => b.closest('.sheet').querySelector('.fail');
@@ -90,7 +113,7 @@
   async function copy(btn, text) {
     const old = btn.dataset.t ??= btn.textContent; let ok = true;
     try { await navigator.clipboard.writeText(text); } catch { const t = h('textarea', { value: text }); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); btn.focus(); }
-    btn.textContent = ok ? D.ui.copied : 'Скопіюйте вручну'; setTimeout(() => { btn.textContent = old; }, 2000);
+    btn.textContent = ok ? D.ui.copied : F('manual'); setTimeout(() => { btn.textContent = old; }, 2000);
   }
   function twice(label, cls, job) { // незворотні дії просять натиснути вдруге
     let t; const b = h('button', { type: 'button', class: cls }, label), off = () => { b.textContent = label; b.classList.remove('sure'); clearTimeout(t); };
@@ -99,7 +122,7 @@
   }
 
   /* ---------- поля ---------- */
-  const TO = { Telegram: 'Телефон або @нікнейм у Telegram', WhatsApp: 'Номер WhatsApp', Viber: 'Номер Viber', Email: 'Email', SMS: 'Номер телефону', 'Дзвінок': 'Номер телефону' };
+  const TO = w => D.ui[{ Telegram: 'nameTo', WhatsApp: 'nameWa', Viber: 'nameVi', Email: 'nameEm' }[w] || 'nameTel'];
   const eid = f => 'f-' + f.id;
   function clean(f, r) { // те, що введено на екрані → значення для core.value
     if (f.type === 'birth') {
@@ -117,9 +140,27 @@
   const explain = (f, why) => why === 'eWrong' && f.wrong ? f.wrong : fmt(D.ui[why] || D.ui.eRequired, { min: f.min ?? '' });
   function check(list, src) { let ok = true; for (const f of list) try { C.value(f, clean(f, src[f.id])); mark(f, ''); } catch (e) { mark(f, explain(f, e.why)); ok = false; } if (!ok) $('view').querySelector('[aria-invalid=true]')?.focus(); return ok; }
 
-  function field(f, src, changed) {
+  function gallery(f) {
+    const n = f.srcs.length, box = h('div', { class: 'gal', tabindex: n > 1 ? 0 : null }, f.srcs.map(src => h('img', { src, alt: '', loading: 'lazy' }))), num = h('span', { 'aria-live': 'polite' }, `1 / ${n}`), at = () => Math.round(box.scrollLeft / Math.max(1, box.clientWidth)), step = d => box.scrollTo({ left: (at() + d + n) % n * (box.clientWidth + 10), behavior: 'smooth' });
+    box.onscroll = () => { num.textContent = `${Math.min(n, at() + 1)} / ${n}`; }; box.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } };
+    return h('figure', null, box, n > 1 && h('div', { class: 'gnav' }, h('button', { type: 'button', 'aria-label': '←', onclick: () => step(-1) }, '←'), num, h('button', { type: 'button', 'aria-label': '→', onclick: () => step(1) }, '→')), f.label && h('figcaption', null, f.label));
+  }
+  function block(f, v = {}) {
+    const t = tx(f.label, v), cap = t && h('figcaption', null, t);
+    switch (f.type) {
+      case 'title': return h('h2', { class: 'bt' }, t); case 'quote': return h('blockquote', { class: 'quote' }, t, f.hint && h('footer', null, tx(f.hint, v))); case 'list': return h('div', null, t && h('p', { class: 'info' }, t), h('ul', { class: 'bl' }, f.opts.map(o => h('li', null, tx(o, v)))));
+      case 'photo': return h('figure', { class: f.shape }, f.src && h('img', { src: f.src, alt: t }), cap); case 'gallery': return gallery({ ...f, label: t, srcs: f.srcs || [] }); case 'video': return h('figure', null, h('video', { src: f.src || null, controls: true, playsinline: true, preload: 'metadata' }), cap);
+      case 'audio': return h('figure', null, h('audio', { src: f.src || null, controls: true, preload: 'metadata' }), cap); case 'button': return h('a', { class: 'blink' + (f.main === false ? '' : ' main'), href: /^(https:|tel:|mailto:)/i.test(f.href) ? f.href : null, target: /^https:/i.test(f.href) ? '_blank' : null, rel: 'noopener noreferrer' }, t); case 'line': return h('hr'); default: return h('p', { class: 'info' }, t);
+    }
+  }
+  const blocks = (list, v) => list?.filter(f => C.holds(f.if, v)).map(f => block(f, v));
+  // Поля одного екрана: ті, що за умовою, з'являються і зникають одразу під час відповідей.
+  function fieldset(list, src, shown, v, changed) {
+    const nodes = list.map(f => { const n = field(f, src, () => { sync(); changed?.(); }, v); return n; }), sync = () => { const ids = new Set(shown().map(f => f.id)); list.forEach((f, i) => { nodes[i].hidden = !ids.has(f.id); }); }; sync(); return h('div', { class: 'fields' }, nodes);
+  }
+  function field(f, src, changed, v) {
+    if (C.BLOCKS.has(f.type)) { const n = block(f, v); if (f.half) n.classList.add('half'); return n; }
     const id = eid(f), val = src[f.id], set = v => { src[f.id] = v; mark(f, ''); changed?.(); }, half = f.half ? ' half' : '';
-    if (f.type === 'info') return h('p', { class: 'info' + half }, f.label);
     const lab = [f.label, f.hint && h('i', null, ` — ${f.hint}`)], err = h('p', { class: 'err', id: id + 'E' }), desc = { id, 'aria-describedby': id + 'E' };
     const wrap = (...x) => h('div', { class: 'f' + half }, h('label', { for: id }, lab), x, err), group = (cls, ...x) => h('fieldset', { class: cls + half, 'aria-describedby': id + 'E' }, h('legend', null, lab), x, err);
     const input = p => h('input', { ...desc, value: val ?? '', oninput: e => set(e.target.value), ...p });
@@ -133,44 +174,42 @@
       case 'date': return wrap(input({ type: 'date' }));
       case 'datetime': return wrap(input({ type: 'datetime-local', min: localTime(Date.now()), max: localTime(Date.now() + 364 * DAY) }));
       case 'birth': { const r = val || {}, upd = (k, v) => set({ ...(src[f.id] || {}), [k]: v }); return group('', h('div', { class: 'dob' },
-        h('input', { id, inputmode: 'numeric', maxlength: 2, placeholder: 'День', 'aria-label': 'День', value: r.d ?? '', oninput: e => upd('d', e.target.value) }),
-        h('select', { 'aria-label': 'Місяць', id: id + 'm', onchange: e => upd('m', e.target.value) }, h('option', { value: '' }, 'Місяць'), M.map((n, i) => { const o = h('option', { value: String(i + 1) }, n); o.selected = +r.m === i + 1; return o; })),
-        h('input', { id: id + 'y', inputmode: 'numeric', maxlength: 4, placeholder: 'Рік', 'aria-label': 'Рік', value: r.y ?? '', oninput: e => upd('y', e.target.value) }))); }
+        h('input', { id, inputmode: 'numeric', maxlength: 2, placeholder: D.ui.day, 'aria-label': D.ui.day, value: r.d ?? '', oninput: e => upd('d', e.target.value) }),
+        h('select', { 'aria-label': D.ui.month, id: id + 'm', onchange: e => upd('m', e.target.value) }, h('option', { value: '' }, D.ui.month), Array.from({ length: 12 }, (_, i) => { const o = h('option', { value: String(i + 1) }, new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).formatToParts(new Date(2024, i, 5)).find(x => x.type === 'month').value); o.selected = +r.m === i + 1; return o; })),
+        h('input', { id: id + 'y', inputmode: 'numeric', maxlength: 4, placeholder: D.ui.year, 'aria-label': D.ui.year, value: r.y ?? '', oninput: e => upd('y', e.target.value) }))); }
       case 'choice': return group('list', h('div', { class: 'ways' }, f.opts.map((o, i) => option('radio', i, val === i, o, () => set(i)))));
       case 'multi': return group('list', h('div', { class: 'ways' }, f.opts.map((o, i) => option('checkbox', i, val?.includes(i), o, e => { const s = new Set(src[f.id] || []); e.target.checked ? s.add(i) : s.delete(i); set([...s]); }))));
       case 'check': return h('div', { class: 'f' + half }, h('label', { class: 'check', for: id }, h('input', { ...desc, type: 'checkbox', checked: !!val, onchange: e => set(e.target.checked) }), h('span', null, lab)), err);
       case 'contact': {
-        const now = () => ({ way: f.opts[0], to: '', ...src[f.id] }), name = h('label', { for: id }, TO[now().way]), to = h('input', { ...desc, type: now().way === 'Email' ? 'email' : now().way === 'Telegram' ? 'text' : 'tel', maxlength: 100, placeholder: f.ph || null, value: now().to, oninput: e => set({ ...now(), to: e.target.value }) });
-        return group('list', f.opts.length > 1 && h('div', { class: 'ways' }, f.opts.map((w, i) => option('radio', i, now().way === w, w, () => { set({ ...now(), way: w }); name.textContent = TO[w]; to.type = w === 'Email' ? 'email' : w === 'Telegram' ? 'text' : 'tel'; }))), h('div', { class: 'to' }, name, to));
+        const now = () => ({ way: f.opts[0], to: '', ...src[f.id] }), name = h('label', { for: id }, TO(now().way)), to = h('input', { ...desc, type: now().way === 'Email' ? 'email' : now().way === 'Telegram' ? 'text' : 'tel', maxlength: 100, placeholder: f.ph || null, value: now().to, oninput: e => set({ ...now(), to: e.target.value }) });
+        return group('list', f.opts.length > 1 && h('div', { class: 'ways' }, f.opts.map((w, i) => option('radio', i, now().way === w, w === 'Дзвінок' ? D.ui.call : w, () => { set({ ...now(), way: w }); name.textContent = TO(w); to.type = w === 'Email' ? 'email' : w === 'Telegram' ? 'text' : 'tel'; }))), h('div', { class: 'to' }, name, to));
       }
     }
   }
 
   /* ---------- форма: екран за екраном ---------- */
-  const flat = () => D.screens.flatMap(s => s.fields), vals = () => valsOf(flat(), raw), path = () => C.visible(D.screens, vals());
-  const isPause = s => s.seconds > 0 && !s.fields.some(f => f.type !== 'info');
+  const flat = () => D.screens.flatMap(s => s.fields), vals = () => valsOf(flat(), raw), path = () => C.flow(D.screens, vals());
+  const isPause = s => s.seconds > 0 && !s.stop && !s.fields.some(f => !C.BLOCKS.has(f.type));
   const draft = () => mem(session, 'draft', { slug: D.slug, raw, cur });
   function about() { // цей текст складається сам із налаштувань полів, тому завжди правдивий
-    const by = k => flat().filter(f => f.type !== 'info' && f.type !== 'check' && !f.quiz && f.show === k).map(f => f.short || f.label).join(', '), who = D.ui.recipient, birth = flat().some(f => f.type === 'birth' && f.show !== 'none');
-    return h('details', null, h('summary', null, D.ui.privacy), h('div', { class: 'in' },
-      [by('her') && `${who} побачить: ${by('her')}.`, by('yes') && `Лише після згоди: ${by('yes')}.`, by('none') && `Ніхто не побачить і ми не збережемо: ${by('none')}.`, birth && 'Дату народження не зберігаємо, тільки вік.', 'Після відмови все, крім імен, одразу стирається.',
-        `Запит зникає сам через ${D.keep} ${word(D.keep, 'день', 'дні', 'днів')} після останньої зміни або після зустрічі. Видалити його раніше можуть обоє.`].filter(Boolean).map(t => h('p', null, t))));
+    const by = k => [...new Set(flat().filter(f => !C.BLOCKS.has(f.type) && f.type !== 'check' && !f.quiz && f.show === k).map(f => f.short || f.label))].join(', '), birth = flat().some(f => f.type === 'birth' && f.show !== 'none'), line = (k, o) => fmt(F(k), o);
+    return h('details', null, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, [by('her') && line('aSees', { who: D.ui.recipient, list: by('her') }), by('yes') && line('aYes', { list: by('yes') }), by('none') && line('aNone', { list: by('none') }), birth && F('aBirth'), F('aRefuse'), line('aKeep', { days: units(D.keep, 'day') })].filter(Boolean).map(t => h('p', null, t))));
   }
   function screen(id, same) {
-    clearInterval(timer); const list = path(), i = Math.max(0, list.findIndex(s => s.id === id)), s = list[i], steps = list.filter(x => !isPause(x)), pause = isPause(s), prev = list.slice(0, i).reverse().find(x => !isPause(x)), v = vals();
-    cur = s.id; if (!PREVIEW) draft(); pair(v, i ? 'form' : 'first');
+    clearInterval(timer); const list = path(), i = Math.max(0, list.findIndex(s => s.id === id)), s = list[i], steps = list.filter(x => !isPause(x) && !x.stop), pause = isPause(s), prev = list.slice(0, i).reverse().find(x => !isPause(x)), v = vals(), full = D.screens.find(x => x.id === s.id), shown = () => path().find(x => x.id === s.id)?.fields || s.fields;
+    cur = s.id; scene(s.pic); if (!PREVIEW) draft(); pair(v, i ? 'form' : 'first');
     const base = s.pct ?? 10 + (D.status.sent.pct - 10) * i / list.length; prog(base);
-    const label = () => s.next || (path().at(-1)?.id === s.id ? D.ui.finish : D.ui.next), next = h('button', null, label()), fail = h('p', { class: 'fail', role: 'alert' }), sec = s.seconds > 0 && h('div', { class: 'sec', 'aria-hidden': 'true' }, String(s.seconds)); let left = s.seconds > 0, ready = pause;
+    const label = () => s.next || (path().at(-1)?.id === s.id ? D.ui.finish : D.ui.next), next = h('button', { hidden: s.stop }, label()), fail = h('p', { class: 'fail', role: 'alert' }), sec = s.seconds > 0 && h('div', { class: 'sec', 'aria-hidden': 'true' }, String(s.seconds)); let left = s.seconds > 0, ready = pause;
     const last = mem(local, 'last'), form = h('form', { class: 'sheet', novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); submit(); } },
-      !pause && steps.length > 1 && para('where', fmt(D.ui.step, { n: steps.indexOf(s) + 1, all: steps.length })), title(tx(s.title, v)), para('lead', tx(s.lead, v)), sec,
-      h('div', { class: 'fields' }, s.fields.map(f => field(f, raw, () => { pair(vals(), i ? 'form' : 'first'); draft(); next.textContent = label(); }))), !i && about(),
-      h('div', { class: 'go', hidden: pause }, prev && h('button', { type: 'button', class: 'back', onclick: () => screen(prev.id) }, D.ui.back), next), fail, para('note', tx(s.note, v)));
-    const box = h('div', null, !i && last && /^#m\./.test(last.hash) && h('p', { class: 'last' }, D.ui.have, ' ', h('a', { href: last.hash }, last.name || 'відкрити')), form); put(box, same);
+      !pause && !s.stop && steps.length > 1 && para('where', fmt(D.ui.step, { n: steps.indexOf(s) + 1, all: steps.length })), title(tx(s.title, v)), para('lead', tx(s.lead, v)), sec,
+      fieldset(full.fields, raw, shown, v, () => { pair(vals(), i ? 'form' : 'first'); draft(); next.textContent = label(); }), !i && about(),
+      h('div', { class: 'go', hidden: pause || (s.stop && !prev) }, prev && h('button', { type: 'button', class: 'back', onclick: () => screen(prev.id) }, D.ui.back), next), fail, para('note', tx(s.note, v)));
+    const box = h('div', null, !i && last && /^#m\./.test(last.hash) && h('p', { class: 'last' }, D.ui.have, ' ', h('a', { href: last.hash }, last.name || D.ui.open)), form); put(box, same);
     const wrong = (f, why) => { mark(f, explain(f, why)); box.querySelector('[aria-invalid=true]')?.focus(); throw Object.assign(new Error('field'), { shown: true }); };
     function submit() {
-      if (PREVIEW && !lab) return; if (!check(s.fields, raw)) return;
+      if ((PREVIEW && !lab) || s.stop) return; const ask = shown(); if (!check(ask, raw)) return;
       busy(next, async () => {
-        for (const f of s.fields) if (f.quiz && !(await api('check', { ver, f: f.id, val: clean(f, raw[f.id]) })).ok) wrong(f, 'eWrong');
+        for (const f of ask) if (f.quiz && !(await api('check', { ver, f: f.id, val: clean(f, raw[f.id]) })).ok) wrong(f, 'eWrong');
         ready = true; if (left) return; await forward();
       }).then(() => { if (ready && left && !pause) { next.disabled = true; next.textContent = D.ui.accepted; } });
     }
@@ -182,7 +221,7 @@
       }
       const hash = `#m.${r.id}.${r.key}`; mem(local, 'last', { hash, name: C.tidy(raw[D.circle.her[0]] || '') || D.title }); mem(session, 'draft', null); raw = {}; cur = null; go(hash);
     }
-    if (left && !(PREVIEW && !lab)) {
+    if (left && !s.stop && !(PREVIEW && !lab)) {
       const t0 = Date.now(); timer = setInterval(() => {
         const p = (Date.now() - t0) / 1000; sec.textContent = Math.max(0, Math.ceil(s.seconds - p)); if (p < s.seconds) return;
         clearInterval(timer); left = false; if (!ready) return; ready = false;
@@ -193,8 +232,8 @@
 
   /* ---------- сторінка запиту ---------- */
   function count(t) {
-    const w = [['день', 'дні', 'днів'], ['година', 'години', 'годин'], ['хвилина', 'хвилини', 'хвилин']], box = h('div', { class: 'left', role: 'timer' }, w.map(() => h('div', null, h('b'), h('span'))));
-    const tick = () => { const x = Math.max(0, Math.ceil((t - Date.now()) / 6e4)); box.hidden = !x; if (!x) clearInterval(timer); [Math.floor(x / 1440), Math.floor(x / 60) % 24, x % 60].forEach((n, i) => { box.children[i].firstChild.textContent = i ? two(n) : n; box.children[i].lastChild.textContent = word(n, ...w[i]); }); };
+    const w = ['day', 'hour', 'minute'], box = h('div', { class: 'left', role: 'timer' }, w.map(() => h('div', null, h('b'), h('span'))));
+    const tick = () => { const x = Math.max(0, Math.ceil((t - Date.now()) / 6e4)); box.hidden = !x; if (!x) clearInterval(timer); [Math.floor(x / 1440), Math.floor(x / 60) % 24, x % 60].forEach((n, i) => { box.children[i].firstChild.textContent = i ? two(n) : n; box.children[i].lastChild.textContent = unit(n, w[i]).filter(p => p.type === 'unit').map(p => p.value).join('').trim(); }); };
     clearInterval(timer); tick(); timer = setInterval(tick, 1000); return box;
   }
   function href(f, v) {
@@ -203,44 +242,46 @@
     if (way === 'Email') return 'mailto:' + to; if (way === 'Telegram' && /[a-z]/i.test(to)) return 'https://t.me/' + to.replace('@', ''); if (way === 'SMS') return 'sms:' + (full ? '+' + full : d);
     if (way === 'Дзвінок' || !full) return 'tel:' + (full ? '+' + full : d); return { Telegram: 'https://t.me/+', WhatsApp: 'https://wa.me/', Viber: 'viber://chat?number=%2B' }[way] + full;
   }
-  const facts = (list, v, ok = () => true) => list.filter(f => f.id in v && ok(f)).map(f => f.type === 'contact' ? [v[f.id].way, v[f.id].to, href(f, v[f.id])] : [f.short || f.label, say(f, v[f.id]), href(f, v[f.id])]);
+  const facts = (list, v, ok = () => true) => list.filter(f => f.id in v && ok(f)).map(f => f.type === 'contact' ? [v[f.id].way === 'Дзвінок' ? D.ui.call : v[f.id].way, v[f.id].to, href(f, v[f.id])] : [f.short || f.label, say(f, v[f.id]), href(f, v[f.id])]);
   const del = () => twice(D.ui.del, 'text', async () => { await api('delete', link); forget(); stop(D.ui.deleted, D.ui.deletedText, D.ui.again); });
   const fail = () => h('p', { class: 'fail', role: 'alert' });
 
   function sender(r, same) {
-    const S = D.status, st = S[r.state], v = { ...r.vals, ...r.re }, T = S.track, open = r.state === 'sent' || r.state === 'seen', done = r.at[r.state === 'yes' || r.state === 'no' ? r.state : ''];
-    prog(st.pct, st.line); pair(r.vals, r.state);
+    const S = D.status, st = S[r.state], v = { ...r.vals, ...r.re }, alt = other(st.alts, v), T = S.track, open = r.state === 'sent' || r.state === 'seen', done = r.at[r.state === 'yes' || r.state === 'no' ? r.state : ''];
+    prog(st.pct, st.line); pair(r.vals, r.state); scene(alt.pic || st.pic);
     const url = `${location.origin}${location.pathname}#v.${link?.id || 'приклад'}.${r.her}`, text = tx(D.share.text, v), enc = encodeURIComponent, out = { target: '_blank', rel: 'noopener noreferrer' };
     const apps = [D.share.telegram && h('a', { ...out, href: `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}` }, 'Telegram'), D.share.viber && h('a', { href: 'viber://forward?text=' + enc(text + ' ' + url) }, 'Viber'), D.share.whatsapp && h('a', { ...out, href: 'https://wa.me/?text=' + enc(text + ' ' + url) }, 'WhatsApp')].filter(Boolean);
-    put(h('section', { class: 'sheet' }, title(tx(st.title, v)), para('who', tx(st.text, v)),
-      open && [h('div', { class: 'link' }, h('input', { id: 'url', readonly: true, value: url, 'aria-label': 'Посилання для отримувача', onfocus: e => e.target.select() }), h('button', { type: 'button', id: 'copy', onclick: e => copy(e.currentTarget, url) }, D.ui.copy)), apps.length > 0 && h('div', { class: 'share' }, apps)],
-      r.state === 'yes' && [r.when > Date.now() && count(r.when), rows(facts(D.her.fields, r.re), 'box')],
+    put(h('section', { class: 'sheet' }, title(tx(alt.title || st.title, v)), para('who', tx(alt.text || st.text, v)),
+      open && [h('div', { class: 'link' }, h('input', { id: 'url', readonly: true, value: url, 'aria-label': F('link'), onfocus: e => e.target.select() }), h('button', { type: 'button', id: 'copy', onclick: e => copy(e.currentTarget, url) }, D.ui.copy)), apps.length > 0 && h('div', { class: 'share' }, apps)],
+      r.state === 'yes' && [r.when > Date.now() && count(r.when), rows(facts(D.her.fields, r.re), 'box')], blocks(st.blocks, v),
       h('ol', { class: 'track' }, [[T.created, r.at.sent], [T.opened, r.at.seen], [r.state === 'yes' ? T.agreed : r.state === 'no' ? T.refused : T.answered, done]].map(([x, d]) => h('li', { class: d && 'on' }, x + (d ? ', ' + when(d) : '')))),
       r.state !== 'no' && h('details', null, h('summary', null, D.ui.mine), h('div', { class: 'in' }, rows(facts(flat(), r.vals)))),
       h('div', { class: 'go' }, h('button', { type: 'button', class: 'back wide', onclick: e => copy(e.currentTarget, location.href) }, D.ui.save)), para('note', fmt(D.ui.keep, { expires: day(r.expires) })), del(), fail()), same);
   }
   const mind = {}; // що вона вже ввела, поки вирішує
   function receiver(r, asking, same) {
-    const H = D.her, v = { ...r.vals, ...r.re }, yes = r.state === 'yes', no = r.state === 'no', open = !yes && !no, S = D.status;
+    const H = D.her, v = { ...r.vals, ...r.re }, yes = r.state === 'yes', no = r.state === 'no', open = !yes && !no, S = D.status, alt = yes ? other(H.yesAlts, v) : open ? other(H.alts, v) : {};
+    scene(alt.pic || (yes ? H.yesPic : no ? H.noPic : H.pic));
     prog(open ? S.seen.pct : S.yes.pct); pair(r.vals, r.state); clearInterval(timer);
-    const send = (btn, data) => busy(btn, async () => { try { paint(await api('answer', { ...link, ...data })); } catch (e) { if (e.message === 'done') return paint(await api('view', link)); if (e.message === 'field') { const f = H.fields.find(x => x.id === e.where); if (f) { mark(f, explain(f, e.why)); throw Object.assign(e, { shown: true }); } } throw e; } });
+    const send = (btn, data) => busy(btn, async () => { try { paint(await api('answer', { ...link, ...data })); } catch (e) { if (e.message === 'done') return paint(await api('view', link)); if (e.message === 'field') { const f = H.fields.find(x => x.id === e.where && !C.BLOCKS.has(x.type)); if (f) { mark(f, explain(f, e.why)); throw Object.assign(e, { shown: true }); } } throw e; } });
     const refuse = (label, cls) => twice(label, cls, async () => paint(await api('answer', { ...link, yes: false })));
-    const letters = flat().filter(f => f.type === 'long' && f.show === 'her' && r.vals[f.id]), agree = h('button', { class: 'yes' }, H.submit);
-    put(h('section', { class: 'sheet' }, title(tx(yes ? H.yesTitle : no ? H.noTitle : H.title, v)), para('who', tx(yes ? H.yesText : no ? H.noText : H.lead, v)),
-      yes && [r.when > Date.now() && count(r.when), rows([...facts(H.fields, r.re), ...facts(flat(), r.vals, f => f.show === 'yes')], 'box')],
-      open && [letters.map(f => h('p', { class: 'quote' }, r.vals[f.id])), rows(facts(flat(), r.vals, f => f.show === 'her' && f.row && f.type !== 'long'), 'box')],
+    const ask = () => C.flow([{ fields: H.fields }], valsOf(H.fields, mind))[0].fields, letters = flat().filter(f => f.type === 'long' && f.show === 'her' && r.vals[f.id]), agree = h('button', { class: 'yes' }, H.submit);
+    put(h('section', { class: 'sheet' }, title(tx(alt.title || (yes ? H.yesTitle : no ? H.noTitle : H.title), v)), para('who', tx(alt.text || (yes ? H.yesText : no ? H.noText : H.lead), v)), no && blocks(H.noBlocks, v),
+      yes && [r.when > Date.now() && count(r.when), rows([...facts(H.fields, r.re), ...facts(flat(), r.vals, f => f.show === 'yes')], 'box'), blocks(H.yesBlocks, v)],
+      open && [letters.map(f => h('p', { class: 'quote' }, r.vals[f.id])), rows(facts(flat(), r.vals, f => f.show === 'her' && f.row && f.type !== 'long'), 'box'), !asking && blocks(H.blocks, v)],
       open && !asking && h('div', { class: 'go' }, refuse(H.no, 'back'), h('button', { type: 'button', class: 'yes', onclick: e => H.fields.length ? receiver(r, true, true) : send(e.currentTarget, { yes: true, vals: {} }) }, H.yes)),
-      open && asking && h('form', { novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); if (check(H.fields, mind)) send(agree, { yes: true, vals: valsOf(H.fields, mind) }); } }, h('div', { class: 'fields' }, H.fields.map(f => field(f, mind))), h('div', { class: 'go' }, h('button', { type: 'button', class: 'back', onclick: () => receiver(r, false, true) }, D.ui.back), agree)),
+      open && asking && h('form', { novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); if (check(ask(), mind)) send(agree, { yes: true, vals: valsOf(ask(), mind) }); } }, fieldset(H.fields, mind, ask, v), h('div', { class: 'go' }, h('button', { type: 'button', class: 'back', onclick: () => receiver(r, false, true) }, D.ui.back), agree)),
       para('note', tx(open ? H.note : yes ? H.yesNote : '', v)), yes && refuse(H.mind, 'text'), del(), fail()), same);
     if (asking && !(PREVIEW && !lab)) $('view').querySelector('form input,form textarea')?.focus();
   }
+  const bare = () => { const l = (navigator.language || '').slice(0, 2); use(C.clean({ ...C.TEMPLATES.dating[1](), lang: self.LANG_PACKS?.[l] ? l : 'uk' })); }; // сценарій не завантажився: лише оформлення й мова
   function stop(t, text, btn, act = () => { raw = {}; go(''); }) {
-    clearInterval(timer); clearTimeout(poll); $('app').removeAttribute('data-ok'); prog(0);
+    clearInterval(timer); clearTimeout(poll); $('app').removeAttribute('data-ok'); prog(0); if (!D) bare();
     put(h('section', { class: 'sheet' }, title(t), para('who', text), btn && h('div', { class: 'go' }, h('button', { type: 'button', onclick: act }, btn))));
   }
   const forget = () => { if (link && mem(local, 'last')?.hash === `#m.${link.id}.${link.key}`) mem(local, 'last', null); };
-  const gone = () => { forget(); const u = D?.ui || Object.fromEntries(Object.entries(C.UI).map(([k, x]) => [k, x[0]])); stop(u.gone, u.goneText, u.again); };
-  function paint(r, same) { if (r.def) { D = r.def; ver = r.ver; look(); if (!PREVIEW) document.title = D.title; } req = r; clearInterval(timer); r.role === 'm' ? sender(r, same) : receiver(r, false, same); }
+  const gone = () => { forget(); if (!D) bare(); stop(D.ui.gone, D.ui.goneText, D.ui.again); };
+  function paint(r, same) { if (r.def) use(r.def, r.ver); if (r.state === 'yes' && req?.state !== 'yes') self.Fx?.party(D.look.party, shades()); req = r; clearInterval(timer); r.role === 'm' ? sender(r, same) : receiver(r, false, same); }
 
   // Сторінка відправника сама перевіряє, чи є відповідь, поки вкладка відкрита.
   async function refresh() { const at = link; try { const r = await api('view', { ...at, have: ver }); if (at === link && (r.state !== req.state || r.when !== req.when)) paint(r, true); } catch (e) { if (e.message === 'gone' && at === link) { gone(); return false; } } return at === link; }
@@ -252,30 +293,38 @@
     clearInterval(timer); clearTimeout(poll); req = null; link = null; const mineUrl = /^#([mv])\.([0-9a-f]+)\.(\w+)$/.exec(here), mark = here;
     try {
       if (/^#[mv]\./.test(here)) { if (!mineUrl) return gone(); const at = link = { role: mineUrl[1], id: mineUrl[2], key: mineUrl[3] }; const r = await api('view', at); if (at !== link) return; paint(r); return watch(); }
-      const s = await api('scenario', { slug: lab ? '' : /^\/s\/([\w-]+)/.exec(location.pathname)?.[1] || '' }); if (mark !== here) return; D = s.def; ver = s.ver; look();
+      const s = await api('scenario', { slug: lab ? '' : /^\/s\/([\w-]+)/.exec(location.pathname)?.[1] || '' }); if (mark !== here) return; use(s.def, s.ver);
       const d = mem(session, 'draft'); if (d?.slug === D.slug && d.raw) { raw = d.raw; cur = d.cur; } screen(cur);
     } catch (e) {
-      if (mark !== here) return; if (e.message === 'gone') return gone(); if (e.message === 'none') return stop('Такої сторінки немає', 'Перевірте посилання.');
-      if (e.message === 'off') return stop('Сторінка зараз закрита', 'Нові запити поки не приймаються.'); if (!['net', 'server', 'often'].includes(e.message)) console.error(e);
-      stop('Не вдалося відкрити сторінку', problem(e), 'Спробувати ще раз', () => PREVIEW ? route() : location.reload());
+      if (mark !== here) return; if (e.message === 'gone') return gone(); if (e.message === 'none') return stop(F('none'), F('noneText'));
+      if (e.message === 'off') return stop(F('closed'), F('closedText')); if (!['net', 'server', 'often'].includes(e.message)) console.error(e);
+      stop(F('cant'), problem(e), F('retry'), () => PREVIEW ? route() : location.reload());
     }
   }
   if (!PREVIEW) { addEventListener('hashchange', () => { here = location.hash; route(); }); return void route(); }
 
   /* ---------- перегляд в адмінці ---------- */
+  const tell = m => parent.postMessage(m, self.origin === 'null' ? '*' : self.origin); let last = null, seen = '';
   addEventListener('message', e => {
-    if (e.source !== parent || e.origin !== self.origin) return; const m = e.data; dark = m.dark ?? null;
+    if (e.source !== parent || e.origin !== self.origin) return; const m = e.data; dark = m.dark ?? null; if (m.lang) lang = m.lang;
     if (m.go) { if (lab && last) go(`#${m.go}.${last.id}.${m.go === 'm' ? last.own : last.her}`); return; }
-    raw = {}; cur = null; link = null; for (const k of Object.keys(mind)) delete mind[k]; clearInterval(timer); clearTimeout(poll);
+    raw = {}; cur = null; link = null; req = null; for (const k of Object.keys(mind)) delete mind[k]; clearInterval(timer); clearTimeout(poll);
     if (m.run) { // справжній прохід сценарію, але все живе в пам'яті цього вікна
-      const store = C.memory(); lab = C.Core(store, { imageOk: () => true }); const { main } = lab.admin.list(); last = null; lab.admin.save({ sid: main, def: m.def });
-      const create = lab.pub.create; lab.pub.create = b => { const r = create(b); last = { id: r.id, own: r.key, her: store.get('req', r.id).her }; parent.postMessage({ made: true }, e.origin === 'null' ? '*' : e.origin); return r; };
+      const store = C.memory(); lab = C.Core(store, { fileOk: () => true }); const { main } = lab.admin.list(); last = null; lab.admin.save({ sid: main, def: m.def });
+      const create = lab.pub.create; lab.pub.create = b => { const r = create(b); last = { id: r.id, own: r.key, her: store.get('req', r.id).her }; tell({ made: true }); return r; };
       return go('');
     }
-    lab = null; const at = m.at; D = m.def; ver = 'x'; look();
-    if (at.k === 'screen') { // показуємо й екран, схований умовою
-      const i = D.screens.findIndex(s => s.id === at.id); D = { ...D, screens: D.screens.map((s, n) => ({ ...s, if: n === i ? null : s.if, fields: s.fields.map(f => f.right ? { ...f, quiz: true } : f) })) }; screen(at.id, true);
-    } else { const r = C.fake(D, at.k, at.s === 'ask' ? 'seen' : at.s); req = r; at.k === 'm' ? sender(r, true) : receiver(r, at.s === 'ask', true); }
+    lab = null; const at = m.at, def = { ...m.def, screens: m.def.screens.map(s => ({ ...s, if: at.id === s.id ? null : s.if, fields: s.fields.map(f => ({ ...f, if: at.id === s.id ? null : f.if, quiz: !!f.right })) })) }; use(def, 'x'); // обраний екран показуємо повністю, навіть схований умовою
+    const now = JSON.stringify([at, D.look.party]), fresh = seen && now !== seen; seen = now;
+    if (at.k === 'screen') { const i = def.screens.findIndex(s => s.id === at.id); D.screens.forEach((s, n) => { if (n < i) { s.if = null; s.stop = false; } }); screen(at.id, true); }
+    else { const r = C.fake(D, at.k, at.s === 'ask' ? 'seen' : at.s); req = r; at.k === 'm' ? sender(r, true) : receiver(r, at.s === 'ask', true); if (fresh && at.s === 'yes') self.Fx?.party(D.look.party, shades()); }
+    if (fresh && D.look.motion !== 'none') $('view').firstChild.classList.add('in-' + D.look.motion);
   });
-  let last = null; parent.postMessage({ ready: true }, self.origin === 'null' ? '*' : self.origin);
+  // Картинку можна тягнути мишкою просто в перегляді.
+  addEventListener('pointerdown', e => {
+    if (lab || e.pointerType === 'touch' || e.button || !document.body.classList.contains('grab') || e.target.closest('.sheet,.load,button,a')) return; e.preventDefault();
+    const wide = innerWidth >= 1000, p = (pic || D.look.pic)[wide ? 'wide' : 'phone'], x0 = p.x - e.clientX, y0 = p.y - e.clientY, lim = v => Math.round(Math.max(-600, Math.min(600, v)));
+    const move = q => { p.x = lim(x0 + q.clientX); p.y = lim(y0 + q.clientY); place(); }, up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); tell({ moved: { x: p.x, y: p.y, wide } }); }; addEventListener('pointermove', move); addEventListener('pointerup', up);
+  });
+  tell({ ready: true });
 })();
