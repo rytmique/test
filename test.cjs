@@ -100,6 +100,15 @@ test('барабан: шанс дорівнює сектору, приз лиш�
   const first = (await api('spin', { ...m, f: 'w2' })).i; for (let i = 0; i < 8; i++) assert.equal((await api('spin', { ...m, f: 'w2' })).i, first); assert.equal((await api('spin', { ...m, f: 'w1' })).code, 400); assert.equal((await api('more', { ...m, pass: 'z', vals: { w2: 1 - first } })).vals.w2, first);
   assert.throws(() => { const d = C.TEMPLATES.blank[1](); d.screens[0].fields.push(w('q', { opts: ['Один'] })); C.clean(d); }, e => /два призи/.test(e.text)); await adm('remove', { sid });
 });
+test('деталі: лише дозволене, відмову не сховати', async () => {
+  const go = details => { const d = C.TEMPLATES.dating[1](); d.details = details; return C.clean(d); }, one = x => go([x]).details[0];
+  assert.deepEqual(one({ part: 'h1', at: 's2', dev: 'phone', mode: 'night', css: { color: '#FF0000', fs: 999, ff: 'lora', al: 'зле', zzz: 1, it: 'так', bg: 'url(x)' } }), { part: 'h1', at: 's2', f: '', dev: 'phone', mode: 'night', css: { color: '#ff0000', ff: 'lora', fs: 140 } });
+  for (const x of [{ part: 'constructor', css: { fs: 20 } }, { part: 'h1', at: 'нема', css: { fs: 20 } }, { part: 'label', f: 'нема', css: { fs: 20 } }, { part: 'h1', css: {} }, { part: 'del', css: { hide: true } }, null]) assert.equal(one(x), undefined, JSON.stringify(x));
+  const css = C.detailCss([{ part: 'no', css: { hide: true, o: 0, fs: 8, sc: 20 } }, { part: 'pct', css: { hide: true } }]); assert.match(css, /opacity:0\.6!important/); assert.match(css, /font-size:11px/); assert.equal((css.match(/display:none/g) || []).length, 1);
+  const every = Object.keys(C.PARTS).map(part => ({ part, css: { color: '#112233', bg: '#ffffff', ba: 50, hide: true } })); assert.equal(go(every).details.length, every.length); assert.doesNotMatch(C.detailCss(go(every).details), /[<>\\]|url\(|undefined|NaN/);
+  assert.deepEqual(go([]).order.m[0], 'link'); const d = C.TEMPLATES.dating[1](); d.order = { m: ['del', 'зле', 'track', 'del'] }; const o = C.clean(d).order.m; assert.deepEqual(o.slice(0, 2), ['del', 'track']); assert.equal(o.length, Object.keys(C.ORDER.m).length);
+  d.sys = { net: 'Свій текст', aRefuse: 'обман' }; const x = C.clean(d); assert.deepEqual(x.sys, { net: 'Свій текст' }); assert.equal(C.translate(x, 'uk').fix.net, 'Свій текст'); assert.equal(C.translate(x, 'uk').fix.aRefuse, C.FIX.aRefuse);
+});
 test('смуга з відсотками: межі й число з відповіді', () => {
   const go = (x, extra = []) => { const d = C.TEMPLATES.blank[1](); d.screens[0].fields.push(...extra, { id: 'b', type: 'bar', label: 'Готово', ...x }); return C.clean(d).screens[0].fields.at(-1); };
   assert.deepEqual([go({}).pct, go({ pct: 140 }).pct, go({ pct: 0 }).pct, go({ secs: 99 }).secs], [50, 100, 0, 20]); assert.equal(go({ from: 'n' }, [{ id: 'n', type: 'number', label: 'n' }]).from, 'n'); assert.throws(() => go({ from: 'name' })); assert.throws(() => go({ label: '' }));
