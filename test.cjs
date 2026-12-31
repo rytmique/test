@@ -55,26 +55,40 @@ test('паузи, умови й тести з правильною відпов�
 });
 test('сценарій перевіряється', async () => {
   const { sid } = await adm('create', { from: 'blank' }), { def } = await adm('get', { sid }), bad = async (f, re) => { const d = structuredClone(def); f(d); const r = await adm('save', { sid, def: d }); assert.equal(r.code, 400); assert.match(r.text, re); };
-  await bad(d => { d.screens = []; }, /хоча б один екран/); await bad(d => { d.screens[0].fields[0].label = 'Серія паспорта'; }, /паспорт/); await bad(d => { d.screens[0].lead = 'Введіть CVV'; }, /паспорт, картки/); await bad(d => { d.screens[0].fields.push({ id: 'name', type: 'text', label: 'Ще' }); }, /уже зайнятий/);
+  await bad(d => { d.screens = []; }, /хоча б один екран/); await bad(d => { d.screens.reverse(); }, /Перед запитом/); await bad(d => { d.screens.push({ ask: true }); }, /лише один/); await bad(d => { d.screens[0].fields[0].label = 'Серія паспорта'; }, /паспорт/); await bad(d => { d.screens[0].lead = 'Введіть CVV'; }, /паспорт, картки/); await bad(d => { d.screens[0].fields.push({ id: 'name', type: 'text', label: 'Ще' }); }, /уже зайнятий/);
   await bad(d => { d.screens[0].fields.push({ id: 'q', type: 'choice', label: 'Ще', opts: ['Один'] }); }, /два варіанти/); await bad(d => { d.screens[0].if = { f: 'name', is: 0 }; }, /умова/); await bad(d => { d.slug = 'Моя сторінка'; }, /Адреса/); await bad(d => { d.slug = 'znayomstvo'; }, /зайнята/); await bad(d => { d.look.pic = { scene: 'image', src: 'https://evil.example/x.png' }; }, /файл/);
   const d = structuredClone(def); d.look.light.ink = 'red;}'; d.extra = 1; d.screens[0].fields[0].min = 5; d.screens[0].pic = { scene: 'зле' }; const r = await adm('save', { sid, def: d }); assert.equal(r.def.look.light.ink, '#211a2c'); assert.equal(r.def.extra, undefined); assert.equal((await adm('remove', { sid })).code, 200); assert.equal((await adm('remove', { sid: (await adm('list')).main })).code, 400);
 });
 test('100% лише після справжньої відповіді', () => { const d = C.TEMPLATES.dating[1](); d.status.sent.pct = d.status.seen.pct = d.screens[0].pct = 100; const x = C.clean(d); assert.deepEqual([x.status.sent.pct, x.status.seen.pct, x.screens[0].pct, x.status.yes.pct], [99, 99, 99, 100]); });
 test('сценарій першої версії переходить у нову без втрат', () => {
   const d = C.TEMPLATES.full[1](); d.look = { scene: 'image', image: '/img/' + 'a'.repeat(32) + '.jpg', imageY: 70, round: 8, font: 'serif' }; d.ui = { next: 'Уперед' }; const x = C.upgrade(d);
-  assert.equal(x.v, 2); assert.deepEqual(x.look.pic, { scene: 'image', src: d.look.image, phone: { x: 0, y: 70, z: 100 }, wide: { x: 0, y: 0, z: 100 } }); assert.equal(x.look.btnRound, 8); assert.equal(x.look.head, 'serif'); assert.equal(x.ui.next, 'Уперед');
+  assert.equal(x.v, 3); assert.equal(x.screens.at(-1).ask, true); assert.deepEqual(x.look.pic, { scene: 'image', src: d.look.image, phone: { x: 0, y: 70, z: 100 }, wide: { x: 0, y: 0, z: 100 } }); assert.equal(x.look.btnRound, 8); assert.equal(x.look.head, 'serif'); assert.equal(x.ui.next, 'Уперед');
   assert.deepEqual(x.screens.find(s => s.id === 'q0').if, { all: true, rules: [{ f: 'sure', op: 'is', v: 1 }] }); assert.equal(x.lang, 'uk'); assert.deepEqual(C.clean(x), x);
 });
 test('умови: екрани, поля, кілька правил, фінал', () => {
   const f = (id, type, x) => ({ id, type, label: id, ...x }), rule = (f, op, v) => ({ f, op, v }), when = (all, ...rules) => ({ all, rules }), d = C.TEMPLATES.blank[1]();
   d.screens = [{ id: 'a', title: 'A', fields: [f('c', 'choice', { opts: ['x', 'y'] }), f('m', 'multi', { opts: ['1', '2'] }), f('n', 'number'), f('k', 'check'), f('t', 'text', { if: when(true, rule('c', 'is', 1)) })] }, { id: 'b', title: 'B', if: when(false, rule('m', 'is', 1), rule('n', 'gt', 10)), fields: [f('z', 'text', { req: true })] }, { id: 'e', title: 'E', stop: true, if: when(true, rule('c', 'not', 1), rule('k', 'is', true)), fields: [] }, { id: 'l', title: 'L', if: when(true, rule('z', 'is', 0)), fields: [] }];
-  assert.throws(() => C.clean(d), /scenario/); d.screens[3].if = null; const s = C.clean(d).screens, go = v => C.flow(s, v).map(x => x.id + x.fields.length).join(' ');
+  assert.throws(() => C.clean(d), /scenario/); d.screens[3].if = null; const s = C.clean(d).screens, go = v => C.flow(s, v).filter(x => !x.ask).map(x => x.id + x.fields.length).join(' ');
   assert.equal(go({}), 'a4 l0'); assert.equal(go({ c: 1 }), 'a5 l0'); assert.equal(go({ m: [1] }), 'a4 b1 l0'); assert.equal(go({ n: 10 }), 'a4 b1 l0'); assert.equal(go({ n: 9, m: [0] }), 'a4 l0'); assert.equal(go({ c: 0, k: true }), 'a4 e0'); assert.equal(go({ k: true }), 'a4 l0');
 });
 test('зайві відповіді схованих полів не зберігаються, фінал не створює запит', async () => {
   const { sid } = await adm('create', { from: 'quest' }); await adm('toggle', { sid, on: true }); const v = await ver('kvest'), base = { name: 'А', age: 30, herName: 'Б', msg: 'в', contact: GOOD.contact };
   const r = await api('create', { ver: v, vals: { ...base, mood: 1, calm: [0], wild: [2], food: 'x', sure: 0 } }); assert.equal(r.code, 200); assert.deepEqual(Object.keys(disk('req', r.id).vals).sort(), ['age', 'contact', 'herName', 'mood', 'msg', 'name', 'wild']);
   assert.equal((await api('create', { ver: v, vals: { ...base, mood: 1, sure: 1 } })).error, 'stop'); await adm('remove', { sid });
+});
+test('екрани після запиту: відповіді додаються, статус у умовах, після відмови нічого', async () => {
+  const { sid } = await adm('create', { from: 'dating' }), { def } = await adm('get', { sid }), one = (id, x) => ({ id, title: id, fields: [], ...x }), st = v => ({ all: true, rules: [{ f: '_state', op: 'is', v }] });
+  def.screens.push(one('a1', { fields: [{ id: 'gift', type: 'text', label: 'Подарунок', req: true }, { id: 'code', type: 'text', label: 'Код', right: 'так|yes' }, { id: 'priv', type: 'text', label: 'Нотатка', show: 'none' }] }), one('a2', { if: { all: true, rules: [{ f: 'gift', op: 'is', v: 0 }] } }));
+  assert.match((await adm('save', { sid, def })).text, /немає раніше/); def.screens.pop(); def.screens.push(one('a2', { if: { all: true, rules: [{ f: 'goal', op: 'is', v: 1 }] }, fields: [{ id: 'song', type: 'text', label: 'Пісня' }] }), one('a3', { if: st(2) })); const sv = await adm('save', { sid, def }); assert.equal(sv.code, 200, sv.text); await adm('toggle', { sid, on: true });
+  const m = await api('create', { ver: await ver(sv.def.slug), vals: { ...GOOD, gift: 'рано' } }); assert.equal(m.code, 200); let r = await api('view', m); const v = { id: m.id, key: r.her }; assert.equal('gift' in r.vals, false); assert.deepEqual(C.rest(r.def, r).map(s => s.id), ['a1', 'a2']);
+  assert.equal((await api('more', { ...v, pass: 'a1' })).code, 403); assert.equal((await api('more', { ...m, vals: { code: 'ні' } })).why, 'eWrong'); assert.equal((await api('more', { ...m, vals: { gift: 'x'.repeat(200) } })).code, 400);
+  r = await api('more', { ...m, pass: 'a1', vals: { gift: 'квіти', code: 'YES', priv: 'секрет', name: 'Інший', _state: 2, a: 1 } }); assert.equal(r.vals.gift, 'квіти'); assert.equal(r.vals.name, 'Андрій'); assert.deepEqual(r.passed, ['a1']); assert.equal(JSON.stringify(disk('req', m.id)).includes('секрет'), false); assert.equal(r.state, 'sent');
+  assert.equal((await api('view', v)).vals.gift, 'квіти'); await api('answer', { ...v, ...YES }); r = await api('more', { ...m, pass: 'a3', vals: { gift: 'інше', song: 'нова' } }); assert.equal(r.vals.gift, 'квіти'); assert.equal(r.vals.song, 'нова'); assert.deepEqual(r.passed, ['a1', 'a3']); assert.deepEqual(C.rest(def, r).map(s => s.id), ['a1', 'a2', 'a3']);
+  await api('answer', { ...v, yes: false }); assert.equal((await api('more', { ...m, vals: { song: 'x' } })).code, 409); assert.deepEqual(disk('req', m.id).vals, { name: 'Андрій', herName: 'Марія' }); await adm('remove', { sid });
+});
+test('умова після запиту не спирається на те, що не зберігається; сценарій без запиту', async () => {
+  const d = C.clean(C.TEMPLATES.full[1]()); d.screens.push({ id: 'z', title: 'z', if: { all: true, rules: [{ f: 'sure', op: 'is', v: 0 }] }, fields: [] }); assert.throws(() => C.clean(d), e => /не зберігає/.test(e.text));
+  const { sid } = await adm('create', { from: 'blank' }), { def } = await adm('get', { sid }); def.screens = def.screens.filter(s => !s.ask); assert.equal((await adm('save', { sid, def })).def.screens.length, 1); await adm('toggle', { sid, on: true }); assert.equal((await api('create', { ver: await ver(def.slug), vals: { name: 'x' } })).error, 'stop'); await adm('remove', { sid });
 });
 test('блоки перевіряються: файли й посилання', () => {
   const ok = x => { const d = C.TEMPLATES.blank[1](); d.her.blocks = [{ id: 'b1', ...x }]; return C.clean(d).her.blocks[0]; }, bad = x => assert.throws(() => ok(x), JSON.stringify(x)), img = '/img/' + 'a'.repeat(32);
@@ -105,7 +119,7 @@ test('перезапуск: дані на місці, прострочене з�
 });
 test('запит, надісланий до оновлення, працює далі', async () => {
   const x = await make(), r = disk('req', x.m.id), v = disk('ver', r.ver), old = C.TEMPLATES.dating[1](); Object.assign(old, { keep: 30, ui: Object.fromEntries(Object.entries(C.UI).map(([k, y]) => [k, y[0]])), look: { scene: 'couple', image: '', light: {}, dark: {} } }); fs.writeFileSync(path.join(dir, 'ver', r.ver + '.json'), JSON.stringify({ ...v, def: old }));
-  const a = await api('view', x.v); assert.equal(a.code, 200); assert.equal(a.def.v, 2); assert.equal((await api('answer', { ...x.v, ...YES })).state, 'yes'); assert.equal((await api('view', x.m)).re.place, 'Кав’ярня');
+  const a = await api('view', x.v); assert.equal(a.code, 200); assert.equal(a.def.v, 3); assert.equal((await api('answer', { ...x.v, ...YES })).state, 'yes'); assert.equal((await api('view', x.m)).re.place, 'Кав’ярня');
 });
 test('сторінки, заголовки, назва для месенджера', async () => {
   for (const u of ['/', '/style.css', '/app.js', '/core.js', '/langs.js', '/fx.js', '/fonts.css', '/fonts/rubik-cyrillic.woff2', '/icon.svg', '/admin', '/admin.js', '/s/znayomstvo']) { const r = await fetch(base + u); assert.equal(r.status, 200, u); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'self'/); } for (const u of ['/server.cjs', '/data/', '/index.html', '/nema']) assert.equal((await fetch(base + u, { redirect: 'manual' })).status, 302, u); assert.equal((await fetch(base + '/s/nema')).status, 404);

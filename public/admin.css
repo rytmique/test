@@ -51,6 +51,7 @@ input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--main);fl
 .top{flex-wrap:wrap;padding:8px 12px}.top b{flex-basis:calc(100% - 60px);order:-1}.top .back{order:-2}.pane{padding:16px 16px 110px}.vars{margin:-16px -16px 14px;top:-16px;padding:10px 16px}
 }
 h2.gap,.gap{margin-top:30px}.pane>h2:not(:first-child){margin-top:30px}fieldset.c{border:0;padding:0;margin:0 0 14px}fieldset.c legend{font-weight:600;font-size:15px;padding:0}
+.askrow{border-style:dashed;border-color:var(--main);background:var(--soft)}
 /* розділи, файли, переклади */
 .sec{border-bottom:1.5px solid var(--line)}.sec>summary{cursor:pointer;padding:16px 2px;font-size:19px;font-weight:700;line-height:1.25}.sec>.in{padding:2px 0 22px}.gapb{margin-bottom:16px}
 .thumb{display:block;width:100%;max-width:320px;max-height:240px;object-fit:contain;border-radius:10px;margin-bottom:8px;background:var(--soft)}audio.thumb{height:44px}

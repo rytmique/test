@@ -37,11 +37,11 @@
     ePast: ['Цей час уже минув', 'Помилка: минулий час'], eFar: ['Виберіть дату в межах року', 'Помилка: далека дата'], eEmail: ['Перевірте email', 'Помилка: email'], ePhone: ['Перевірте номер телефону', 'Помилка: телефон'], eContact: ['Вкажіть телефон або @нікнейм', 'Помилка: Telegram'], eNumber: ['Перевірте число', 'Помилка: число'], eWrong: ['Відповідь неправильна, спробуйте ще раз', 'Помилка: тест'],
     nameTo: ['Телефон або @нікнейм у Telegram', 'Поле контакту: Telegram'], nameWa: ['Номер WhatsApp', 'Поле контакту: WhatsApp'], nameVi: ['Номер Viber', 'Поле контакту: Viber'], nameEm: ['Email', 'Поле контакту: Email'], nameTel: ['Номер телефону', 'Поле контакту: SMS і дзвінок'],
     day: ['День', 'Дата народження: день'], month: ['Місяць', 'Дата народження: місяць'], year: ['Рік', 'Дата народження: рік'], call: ['Дзвінок', 'Назва способу «Дзвінок»'], yesWord: ['Так', 'Як показувати поставлену галочку'],
-    musicOn: ['Увімкнути музику', 'Кнопка музики'], musicOff: ['Вимкнути музику', 'Кнопка музики, коли грає'], open: ['відкрити', 'Посилання на свій запит без імені'],
+    musicOn: ['Увімкнути музику', 'Кнопка музики'], musicOff: ['Вимкнути музику', 'Кнопка музики, коли грає'], open: ['відкрити', 'Посилання на свій запит без імені'], more: ['Далі', 'Кнопка на сторінці запиту, якщо після неї є екрани'], done: ['Готово', 'Кнопка на останньому екрані після запиту'],
   };
   // Те, що сайт каже сам: адмін цього не міняє, щоб текст про дані завжди був правдивим.
   const FIX = {
-    aSees: '{who} побачить: {list}.', aYes: 'Лише після згоди: {list}.', aNone: 'Ніхто не побачить і ми не збережемо: {list}.', aBirth: 'Дату народження не зберігаємо, тільки вік.', aRefuse: 'Після відмови все, крім імен, одразу стирається.', aKeep: 'Запит зникає сам через {days} після останньої зміни або після зустрічі. Видалити його раніше можуть обоє.',
+    aSees: '{who} побачить: {list}.', aYes: 'Лише після згоди: {list}.', aNone: 'Ніхто не побачить і ми не збережемо: {list}.', aBirth: 'Дату народження не зберігаємо, тільки вік.', aLocal: 'Відповіді нікуди не надсилаються й не зберігаються.', aRefuse: 'Після відмови все, крім імен, одразу стирається.', aKeep: 'Запит зникає сам через {days} після останньої зміни або після зустрічі. Видалити його раніше можуть обоє.',
     often: 'Забагато спроб. Зачекайте трохи й повторіть.', full: 'Зараз не можемо прийняти новий запит. Спробуйте пізніше.', net: 'Немає зв’язку з сайтом. Перевірте інтернет і спробуйте ще раз.', old: 'Сторінку щойно оновили. Перезавантажте її, введене збережеться.', off: 'Зараз нові запити не приймаються.', oops: 'На сайті сталася помилка. Спробуйте ще раз.',
     retry: 'Спробувати ще раз', cant: 'Не вдалося відкрити сторінку', none: 'Такої сторінки немає', noneText: 'Перевірте посилання.', closed: 'Сторінка зараз закрита', closedText: 'Нові запити поки не приймаються.', manual: 'Скопіюйте вручну', link: 'Посилання для отримувача', lang: 'Мова',
   };
@@ -78,6 +78,7 @@
   }
   /* ---------- умови ---------- */
   // Умова: { all, rules: [{ f, op, v }] }. Питання, якого людина не бачила, умову не виконує.
+  const STATES = ['sent', 'seen', 'yes', 'no'], STATE = { id: '_state', type: 'choice', label: 'Статус запиту', opts: ['Створено', 'Отримувач відкрив', 'Погодились', 'Відмовились'] }; // для екранів після запиту
   const OPS = { choice: ['is', 'not'], multi: ['is', 'not'], check: ['is', 'not'], number: ['gt', 'lt'], birth: ['gt', 'lt'] };
   function holds(c, vals) {
     if (!c) return true;
@@ -85,14 +86,20 @@
     return c.all ? c.rules.every(one) : c.rules.some(one);
   }
   // Які екрани й поля побачить людина з такими відповідями. Екран-фінал обриває шлях.
-  function flow(screens, vals) {
-    const known = {}, out = [];
+  function flow(screens, vals, seed = {}) {
+    const known = { ...seed }, out = [];
     for (const s of screens) {
       if (!holds(s.if, known)) continue;
       const fields = []; for (const f of s.fields) { if (!holds(f.if, known)) continue; fields.push(f); if (!BLOCKS.has(f.type)) known[f.id] = vals[f.id] ?? (f.type === 'check' ? false : undefined); }
       out.push({ ...s, fields }); if (s.stop) break;
     }
     return out;
+  }
+  // Екрани після запиту. Те, що відповіли до нього, беремо зі збережених відповідей.
+  function rest(def, r, typed = {}) {
+    const i = def.screens.findIndex(s => s.ask); if (i < 0) return [];
+    const seed = { _state: STATES.indexOf(r.state) }; for (const f of def.screens.slice(0, i).flatMap(s => s.fields)) if (f.id in r.vals) seed[f.id] = r.vals[f.id];
+    return flow(def.screens.slice(i + 1), { ...r.vals, ...typed }, seed);
   }
   // Кілька правильних відповідей розділяються рискою: Київ|Kyiv
   const isRight = (f, v) => f.type === 'choice' ? f.opts[v] === f.right : f.right.toLowerCase().split('|').some(r => r.trim() === String(v).trim().toLowerCase());
@@ -128,12 +135,12 @@
     const cond = (c, before, where) => {
       if (!c) return null; if (c.f) c = { all: true, rules: [{ f: c.f, op: 'is', v: c.is }] }; // так умови виглядали в першій версії
       const rules = arr(c.rules, 10, where).map(r => {
-        const f = before[r?.f]; if (!f) no(`${where}: умова посилається на питання, якого немає раніше`); const op = OPS[f.type].includes(r.op) ? r.op : OPS[f.type][0];
+        const f = before[r?.f]; if (!f) no(lost.has(r?.f) ? `${where}: умова після запиту спирається на відповідь, яку сайт не зберігає. Змініть у тому полі «Хто побачить відповідь»` : `${where}: умова посилається на питання, якого немає раніше`); const op = OPS[f.type].includes(r.op) ? r.op : OPS[f.type][0];
         if (f.type === 'check') return { f: f.id, op, v: true }; if (f.opts ? !Number.isInteger(r.v) || !f.opts[r.v] : typeof r.v !== 'number' || !Number.isFinite(r.v)) no(`${where}: виберіть відповідь в умові`); return { f: f.id, op, v: r.v };
       });
       return rules.length ? { all: c.all !== false, rules } : null;
     };
-    const ids = new Set(), learn = (map, f) => { if (OPS[f.type]) map[f.id] = f; };
+    const lost = new Set(), ids = new Set(), learn = (map, f) => { if (OPS[f.type]) map[f.id] = f; };
     const field = (f, where, mine, before, only) => {
       const type = of(only ? SHOWN : TYPES, f?.type, only ? 'info' : 'text'), name = `${where}, ${BLOCKS.has(type) ? 'блок' : 'поле'} «${String(f?.label || TYPES[type]).slice(0, 40)}»`;
       const id = String(f?.id || ''); if (!/^[a-zA-Z]\w{0,23}$/.test(id)) no(`${name}: код має бути латиницею без пробілів`); if (ids.has(id)) no(`${name}: код «${id}» уже зайнятий іншим полем`); ids.add(id);
@@ -163,15 +170,21 @@
     };
     const texts = (o, rules, where) => Object.fromEntries(Object.entries(rules).map(([k, [max, min]]) => [k, str(o?.[k], max, where, min)]));
 
-    const before = {}, screens = arr(d.screens, 40, 'Екрани').map((s, i) => {
-      const where = `Екран ${i + 1}`, c = cond(s?.if, before, where), fields = arr(s?.fields, 40, where).map(f => { const x = field(f, where, true, before); learn(before, x); return x; });
-      return { id: /^\w{1,12}$/.test(s?.id) ? s.id : 's' + (i + 1), ...texts(s, { title: [160, 1], lead: [1000, 0], note: [600, 0], next: [40, 0] }, where), seconds: int(s.seconds, 0, 120, 0), pct: num(s.pct, 0, 99, null), stop: !!s.stop, if: c, pic: pic(s.pic, where), fields };
+    // Запит теж стоїть у списку екранів: усе, що нижче, показується після нього. Раніше він завжди був у кінці.
+    const list = [...arr(d.screens, 60, 'Екрани')]; if (!(d.v >= 3) && !list.some(s => s?.ask)) list.push({ ask: true });
+    let n = 0, asked = false; const before = {}, screens = list.map((s, i) => {
+      if (s?.ask) {
+        if (asked) no('Запит у сценарії може бути лише один'); if (!n) no('Перед запитом має бути хоча б один екран'); const c = cond(s.if, before, 'Запит'); asked = true;
+        for (const k in before) if (before[k].show === 'none') { lost.add(k); delete before[k]; } before._state = STATE;
+        return { id: 'ask', ask: true, title: '', lead: '', note: '', next: '', seconds: 0, pct: null, stop: false, if: c, pic: null, fields: [] };
+      }
+      const where = `Екран ${++n}`, c = cond(s?.if, before, where), fields = arr(s?.fields, 40, where).map(f => { const x = field(f, where, true, before); learn(before, x); return x; });
+      return { id: /^\w{1,12}$/.test(s?.id) && s.id !== 'ask' ? s.id : 's' + (i + 1), ...texts(s, { title: [160, 1], lead: [1000, 0], note: [600, 0], next: [40, 0] }, where), seconds: int(s.seconds, 0, 120, 0), pct: num(s.pct, 0, 99, null), stop: !!s.stop, if: c, pic: pic(s.pic, where), fields };
     });
-    if (!screens.length) no('Додайте хоча б один екран');
-    if (screens.every(s => s.stop)) no('Потрібен хоча б один екран, який не є фіналом без запиту');
-    if (new Set(screens.map(s => s.id)).size < screens.length) screens.forEach((s, i) => { s.id = 's' + (i + 1); });
+    if (!n) no('Додайте хоча б один екран');
+    if (new Set(screens.map(s => s.id)).size < screens.length) screens.forEach((s, i) => { if (!s.ask) s.id = 's' + (i + 1); });
 
-    const known = Object.fromEntries(Object.entries(before).filter(([, f]) => f.show !== 'none')), H = 'Сторінка отримувача', own2 = {};
+    const known = Object.fromEntries(Object.entries(before).filter(([k, f]) => k !== '_state' && f.show !== 'none')), H = 'Сторінка отримувача', own2 = {};
     const herFields = arr(d.her?.fields, 30, H).map(f => { const x = field(f, H, false, own2); learn(own2, x); return x; }), after = { ...known, ...own2 };
     const blocks = (a, map, where) => arr(a, 20, where).map(f => field(f, where, false, map, true));
     const alts = (a, map, where) => arr(a, 10, where).map((x, i) => { const w = `${where}, варіант ${i + 1}`, c = cond(x?.if, map, w); if (!c) no(`${w}: додайте умову`); return { if: c, title: str(x.title, 160, w), text: str(x.text, 1000, w), pic: pic(x.pic, w) }; });
@@ -192,7 +205,7 @@
     const slug = tidy(d.slug).toLowerCase(); if (!/^[a-z0-9-]{1,40}$/.test(slug)) no('Адреса: лише латинські літери, цифри й дефіс');
     const lang = of(LANGS, d.lang, 'uk'), langs = [...new Set(arr(d.langs, 10, 'Мови'))].filter(x => Object.hasOwn(LANGS, x) && x !== lang);
     const out = {
-      v: 2, name: str(d.name, 80, 'Назва сценарію', 1), slug, title: str(d.title, 80, 'Назва вкладки', 1), desc: str(d.desc, 200, 'Опис для месенджерів'), keep: int(d.keep, 1, 90, 30), lang, langs,
+      v: 3, name: str(d.name, 80, 'Назва сценарію', 1), slug, title: str(d.title, 80, 'Назва вкладки', 1), desc: str(d.desc, 200, 'Опис для месенджерів'), keep: int(d.keep, 1, 90, 30), lang, langs,
       screens, her, status, look, circle: { his: pick(d.circle?.his), her: pick(d.circle?.her) },
       share: { text: str(d.share?.text, 300, 'Текст для месенджера'), telegram: d.share?.telegram !== false, viber: d.share?.viber !== false, whatsapp: d.share?.whatsapp !== false },
       ui: Object.fromEntries(Object.entries(UI).map(([k, [def]]) => [k, str(d.ui?.[k], 300, 'Дрібні тексти') || def])), tr: {},
@@ -202,7 +215,7 @@
     return out;
   }
   const tidy2 = v => typeof v === 'string' ? v.trim() : '';
-  const upgrade = d => d.v === 2 ? d : clean(d, () => true); // сценарії й запити, збережені до появи нових налаштувань
+  const upgrade = d => d.v === 3 ? d : clean(d, () => true); // сценарії й запити, збережені до появи нових налаштувань
   const files = d => { const out = new Set(), walk = o => { if (typeof o === 'string') { if (o.startsWith('/img/')) out.add(o); } else if (o && typeof o === 'object') for (const k in o) walk(o[k]); }; walk({ ...d, tr: null }); return out; };
 
   /* ---------- готові сценарії ---------- */
@@ -281,7 +294,7 @@
     };
     const show = (r, role, def, have) => {
       const ok = role === 'm' ? null : r.state === 'yes' ? ['her', 'yes'] : ['her'], vals = ok ? Object.fromEntries(mine(def).filter(f => ok.includes(f.show) && f.id in r.vals).map(f => [f.id, r.vals[f.id]])) : r.vals;
-      return { role, state: r.state, at: r.at, vals, re: r.re, when: r.when, expires: expires(r), ver: r.ver, ...(role === 'm' && { her: r.her }), ...(have !== r.ver && { def: pub(def) }) };
+      return { role, state: r.state, at: r.at, vals, re: r.re, when: r.when, expires: expires(r), ver: r.ver, ...(role === 'm' && { her: r.her, passed: r.passed || [] }), ...(have !== r.ver && { def: pub(def) }) };
     };
     const version = ver => { const v = /^[0-9a-f]{16}$/.test(ver) && load(store.get('ver', ver)), s = v && store.get('sc', v.sid); if (!s) throw new Fail(410, 'old'); if (!s.on) throw new Fail(410, 'off'); return v; };
     const put = (sid, def, on, hist = []) => { const ver = rnd(8), now = Date.now(); store.put('ver', ver, { sid, def, saved: now }); const s = { sid, on, ver, updated: now, def, hist: [{ ver, at: now }, ...hist].slice(0, 30) }; store.put('sc', sid, s); return s; };
@@ -296,12 +309,18 @@
         check({ ver, f, val }) { const x = mine(version(ver).def).find(q => q.id === f && q.right); if (!x) throw new Fail(400, 'field', { where: f }); let v = null; try { v = value(x, val); } catch { /* порожнє теж неправильне */ } return { ok: v !== null && isRight(x, v) }; },
         create({ ver, vals }) {
           const { sid, def } = version(ver), got = {}, keep = {}; vals = vals && typeof vals === 'object' ? vals : {};
-          const way = flow(def.screens, vals); if (way.at(-1)?.stop) throw new Fail(400, 'stop');
-          for (const s of way) for (const f of s.fields) { const v = value(f, Object.hasOwn(vals, f.id) ? vals[f.id] : null); if (f.right && !isRight(f, v)) throw new Fail(400, 'field', { where: f.id, why: 'eWrong' }); if (v !== null) { got[f.id] = v; if (f.show !== 'none') keep[f.id] = v; } }
+          const way = flow(def.screens, vals), end = way.findIndex(s => s.ask); if (end < 0) throw new Fail(400, 'stop');
+          for (const s of way.slice(0, end)) for (const f of s.fields) { const v = value(f, Object.hasOwn(vals, f.id) ? vals[f.id] : null); if (f.right && !isRight(f, v)) throw new Fail(400, 'field', { where: f.id, why: 'eWrong' }); if (v !== null) { got[f.id] = v; if (f.show !== 'none') keep[f.id] = v; } }
           if (idx.size >= maxRequests) throw new Fail(503, 'full');
           const id = rnd(12), r = { sid, ver, keep: def.keep, vals: keep, state: 'sent', at: { sent: Date.now() }, own: rnd(16), her: rnd(16) }; save(id, r); return { id, key: r.own };
         },
         view(b) { const { r, role, def } = find(b); if (role === 'v' && r.state === 'sent') { r.state = 'seen'; r.at.seen = Date.now(); save(b.id, r); } return show(r, role, def, b.have); },
+        more(b) { // відповіді з екранів після запиту; b.pass: пройдений екран
+          const { r, role, def } = find(b); if (role !== 'm') throw new Fail(403, 'role'); if (r.state === 'no') throw new Fail(409, 'done');
+          const vals = b.vals && typeof b.vals === 'object' ? { ...b.vals } : {}; delete vals._state; const way = rest(def, r, vals), add = {};
+          for (const f of way.flatMap(s => s.fields)) if (Object.hasOwn(vals, f.id)) { const v = value({ ...f, req: false }, vals[f.id]); if (v === null) continue; if (f.right && !isRight(f, v)) throw new Fail(400, 'field', { where: f.id, why: 'eWrong' }); if (f.show !== 'none' && !(r.state === 'yes' && f.id in r.vals)) add[f.id] = v; } // після згоди вже сказане не міняємо
+          Object.assign(r.vals, add); if (way.some(s => s.id === b.pass)) r.passed = [...new Set([...(r.passed || []), b.pass])]; save(b.id, r); return show(r, role, def, b.have);
+        },
         answer(b) { // відповідає лише отримувач, за своїм ключем
           const { r, role, def } = find(b); if (role !== 'v') throw new Fail(403, 'role');
           if (r.state === 'no' || (b.yes === true && r.state === 'yes')) throw new Fail(409, 'done');
@@ -309,14 +328,14 @@
             const re = {}, vals = b.vals && typeof b.vals === 'object' ? b.vals : {}; for (const f of flow([{ fields: def.her.fields }], vals)[0].fields) { const v = value(f, Object.hasOwn(vals, f.id) ? vals[f.id] : null); if (v !== null && f.type !== 'check') re[f.id] = v; }
             Object.assign(r, { re, when: re[def.status.count], state: 'yes' }); r.at.yes = Date.now();
           } else if (b.yes === false) { // відмова: лишаємо тільки імена з кружків і сам факт
-            r.vals = Object.fromEntries([def.circle.his[0], def.circle.her[0]].filter(k => k in r.vals).map(k => [k, r.vals[k]])); delete r.re; delete r.when; r.state = 'no'; r.at.no = Date.now();
+            r.vals = Object.fromEntries([def.circle.his[0], def.circle.her[0]].filter(k => k in r.vals).map(k => [k, r.vals[k]])); delete r.re; delete r.when; delete r.passed; r.state = 'no'; r.at.no = Date.now();
           } else throw new Fail(400, 'yes');
           save(b.id, r); return show(r, role, def, b.have);
         },
         delete(b) { find(b); drop(b.id); return {}; },
       },
       admin: {
-        list() { const n = {}; for (const { sid, state } of idx.values()) (n[sid] ??= { sent: 0, seen: 0, yes: 0, no: 0 })[state]++; return { main: main(), list: all().sort((a, b) => b.updated - a.updated).map(s => ({ sid: s.sid, on: s.on, updated: s.updated, name: s.def.name, slug: s.def.slug, screens: s.def.screens.length, stats: n[s.sid] || { sent: 0, seen: 0, yes: 0, no: 0 } })) }; },
+        list() { const n = {}; for (const { sid, state } of idx.values()) (n[sid] ??= { sent: 0, seen: 0, yes: 0, no: 0 })[state]++; return { main: main(), list: all().sort((a, b) => b.updated - a.updated).map(s => ({ sid: s.sid, on: s.on, updated: s.updated, name: s.def.name, slug: s.def.slug, screens: s.def.screens.filter(x => !x.ask).length, stats: n[s.sid] || { sent: 0, seen: 0, yes: 0, no: 0 } })) }; },
         get({ sid }) { const s = scene(sid); return { sid, on: s.on, def: s.def }; },
         create({ from, def }) { let d; if (def) d = clean(def, fileOk); else if (Object.hasOwn(TEMPLATES, from)) d = TEMPLATES[from][1](); else { d = structuredClone(scene(from).def); d.name = `${d.name.slice(0, 70)}, копія`; } d.slug = freeSlug(d.slug); return { sid: put(rnd(6), clean(d, fileOk), false).sid }; },
         save({ sid, def }) { const s = scene(sid), d = clean(def, fileOk); if (all().some(x => x.sid !== sid && x.def.slug === d.slug)) throw new Fail(400, 'scenario', { text: `Адреса: «${d.slug}» уже зайнята іншим сценарієм` }); put(sid, d, s.on, s.hist || [{ ver: s.ver, at: s.updated }]); return { def: d }; },
@@ -345,9 +364,9 @@
     const fill = (list, ok) => Object.fromEntries(list.filter(f => !BLOCKS.has(f.type) && ok(f)).map(f => [f.id, ex(f)])), t = Date.now(), names = [def.circle.his[0], def.circle.her[0]];
     const vals = fill(mine(def), f => state === 'no' ? names.includes(f.id) : f.show !== 'none' && (role === 'm' || f.show === 'her' || state === 'yes'));
     const re = state === 'yes' ? fill(def.her.fields, f => f.type !== 'check') : undefined;
-    return { role, state, vals, re, when: re?.[def.status.count], at: { sent: t - 72e5, ...(state !== 'sent' && { seen: t - 36e5 }), ...((state === 'yes' || state === 'no') && { [state]: t - 6e5 }) }, expires: t + def.keep * DAY, ver: 'x', def, her: '0'.repeat(32) };
+    return { role, state, passed: [], vals, re, when: re?.[def.status.count], at: { sent: t - 72e5, ...(state !== 'sent' && { seen: t - 36e5 }), ...((state === 'yes' || state === 'no') && { [state]: t - 6e5 }) }, expires: t + def.keep * DAY, ver: 'x', def, her: '0'.repeat(32) };
   }
   const memory = () => { const m = {}; const k = x => m[x] ??= new Map(); return { get: (a, id) => { const v = k(a).get(id); return v ? JSON.parse(v) : null; }, put: (a, id, o) => k(a).set(id, JSON.stringify(o)), del: (a, id) => k(a).delete(id), list: a => [...k(a).keys()] }; };
 
-  return { Core, Fail, clean, value, flow, holds, fake, memory, tidy, translate, eachText, upgrade, files, ASK, SHOWN, TYPES, BLOCKS, OPS, WAYS, COLORS, THEMES, PEOPLE, FONTS, LANGS, MOTION, AIR, PARTY, UI, FIX, TEMPLATES, DAY };
+  return { Core, Fail, clean, value, flow, rest, holds, fake, memory, tidy, translate, eachText, upgrade, files, ASK, SHOWN, TYPES, BLOCKS, OPS, STATE, WAYS, COLORS, THEMES, PEOPLE, FONTS, LANGS, MOTION, AIR, PARTY, UI, FIX, TEMPLATES, DAY };
 });

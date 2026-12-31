@@ -52,6 +52,7 @@ details .in{padding:4px 14px 0}
 .go{display:flex;gap:12px}
 button,.blink{min-height:var(--bh);padding:0 22px;font:inherit;font-weight:650;border-radius:var(--br);border:1.5px solid var(--btn);background:var(--btn);color:var(--btnInk);cursor:pointer;flex:1}
 button.back{flex:0 0 auto;background:none;color:inherit;border-color:var(--line)}
+.gonext{margin:4px 0 24px}
 .note{color:var(--mute);font-size:14px;margin:16px 0 0}
 dl{margin:0 0 22px}dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
 dt{color:var(--mute);flex:none}dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0}
