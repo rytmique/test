@@ -3,7 +3,7 @@
   const C = self.Core, $ = id => document.getElementById(id), DAY = C.DAY;
   const BASE = new URL('.', document.currentScript.src), PREVIEW = location.hash === '#preview' && parent !== window;
   const night = matchMedia('(prefers-color-scheme:dark)');
-  let D, D0, lang = 'uk', pic = null, ver, raw = {}, cur, timer, poll, link = null, req = null, here = PREVIEW ? '' : location.hash, lab = null, dark = null;
+  let D, D0, lang = 'uk', pic = null, ver, raw = {}, cur, timer, poll, link = null, req = null, here = PREVIEW ? '' : location.hash, lab = null, dark = null, inside = false, entry = null;
 
   /* ---------- дрібне ---------- */
   function h(tag, p, ...kids) {
@@ -74,7 +74,7 @@
     D = C.translate(D0, lang); document.documentElement.lang = lang; if (!PREVIEW) document.title = D.title; look();
     if (def && !PREVIEW) for (const f of C.files({ screens: def.screens.map(s => s.pic), her: [def.her.pic, def.her.yesPic], st: [def.status.sent.pic] })) new Image().src = f; // щоб картинки наступних екранів не блимали
   }
-  const chooser = () => D.langs.length > 0 && h('nav', { class: 'lang', 'aria-label': F('lang') }, [D.lang, ...D.langs].map(l => h('button', { type: 'button', lang: l, 'aria-pressed': String(l === lang), onclick: () => { lang = l; mem(local, 'lang', l); use(); req ? paint({ ...req, def: null }, true) : screen(cur, true); } }, C.LANGS[l])));
+  const chooser = () => D.langs.length > 0 && h('nav', { class: 'lang', 'aria-label': F('lang') }, [D.lang, ...D.langs].map(l => h('button', { type: 'button', lang: l, 'aria-pressed': String(l === lang), onclick: () => { lang = l; mem(local, 'lang', l); use(); inside ? screen(cur, true, req) : req ? paint({ ...req, def: null }, true) : screen(cur, true); } }, C.LANGS[l])));
 
   /* ---------- підстановка відповідей у тексти: {name} ---------- */
   const allFields = () => [...D.screens.flatMap(s => s.fields), ...D.her.fields];
@@ -193,35 +193,45 @@
   const draft = () => mem(session, 'draft', { slug: D.slug, raw, cur });
   function about() { // цей текст складається сам із налаштувань полів, тому завжди правдивий
     const by = k => [...new Set(flat().filter(f => !C.BLOCKS.has(f.type) && f.type !== 'check' && !f.quiz && f.show === k).map(f => f.short || f.label))].join(', '), birth = flat().some(f => f.type === 'birth' && f.show !== 'none'), line = (k, o) => fmt(F(k), o);
+    if (!D.screens.some(s => s.ask)) return h('details', null, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, h('p', null, F('aLocal'))));
     return h('details', null, h('summary', null, D.ui.privacy), h('div', { class: 'in' }, [by('her') && line('aSees', { who: D.ui.recipient, list: by('her') }), by('yes') && line('aYes', { list: by('yes') }), by('none') && line('aNone', { list: by('none') }), birth && F('aBirth'), F('aRefuse'), line('aKeep', { days: units(D.keep, 'day') })].filter(Boolean).map(t => h('p', null, t))));
   }
-  function screen(id, same) {
-    clearInterval(timer); const list = path(), i = Math.max(0, list.findIndex(s => s.id === id)), s = list[i], steps = list.filter(x => !isPause(x) && !x.stop), pause = isPause(s), prev = list.slice(0, i).reverse().find(x => !isPause(x)), v = vals(), full = D.screens.find(x => x.id === s.id), shown = () => path().find(x => x.id === s.id)?.fields || s.fields;
-    cur = s.id; scene(s.pic); if (!PREVIEW) draft(); pair(v, i ? 'form' : 'first');
-    const base = s.pct ?? 10 + (D.status.sent.pct - 10) * i / list.length; prog(base);
-    const label = () => s.next || (path().at(-1)?.id === s.id ? D.ui.finish : D.ui.next), next = h('button', { hidden: s.stop }, label()), fail = h('p', { class: 'fail', role: 'alert' }), sec = s.seconds > 0 && h('div', { class: 'sec', 'aria-hidden': 'true' }, String(s.seconds)); let left = s.seconds > 0, ready = pause;
-    const last = mem(local, 'last'), form = h('form', { class: 'sheet', novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); submit(); } },
-      !pause && !s.stop && steps.length > 1 && para('where', fmt(D.ui.step, { n: steps.indexOf(s) + 1, all: steps.length })), title(tx(s.title, v)), para('lead', tx(s.lead, v)), sec,
-      fieldset(full.fields, raw, shown, v, () => { pair(vals(), i ? 'form' : 'first'); draft(); next.textContent = label(); }), !i && about(),
-      h('div', { class: 'go', hidden: pause || (s.stop && !prev) }, prev && h('button', { type: 'button', class: 'back', onclick: () => screen(prev.id) }, D.ui.back), next), fail, para('note', tx(s.note, v)));
-    const box = h('div', null, !i && last && /^#m\./.test(last.hash) && h('p', { class: 'last' }, D.ui.have, ' ', h('a', { href: last.hash }, last.name || D.ui.open)), form); put(box, same);
+  // R: запит уже створено, і це екрани після нього. Інакше це форма, яка веде до запиту або до останнього екрана.
+  function screen(id, same, R = null) {
+    clearInterval(timer); inside = !!R; const now = () => R ? { ...R.vals, ...vals() } : vals(), way = () => { if (R) return C.rest(D, R, vals()); const p = path(), i = p.findIndex(s => s.ask); return i < 0 ? p : p.slice(0, i); }, asks = () => !R && path().some(s => s.ask);
+    const list = way(), i = Math.max(0, list.findIndex(s => s.id === id)), s = list[i], steps = list.filter(x => !isPause(x) && !x.stop), pause = isPause(s), prev = list.slice(R ? Math.max(0, list.findIndex(x => x.id === entry)) : 0, i).reverse().find(x => !isPause(x)), v = now(), full = D.screens.find(x => x.id === s.id), shown = () => way().find(x => x.id === s.id)?.fields || s.fields;
+    const last = () => way().at(-1)?.id === s.id, over = () => s.stop || (!R && last() && !asks()), keep = () => R ? mem(session, 'more', { id: link?.id, raw }) : draft(), mood = () => pair(now(), R ? R.state === 'yes' ? 'yes' : 'form' : i ? 'form' : 'first'); // over: далі йти нікуди
+    cur = s.id; scene(s.pic); if (!PREVIEW) keep(); mood();
+    const base = s.pct ?? (R ? D.status.sent.pct + (99 - D.status.sent.pct) * (i + 1) / (list.length + 1) : 10 + ((asks() ? D.status.sent.pct : 100) - 10) * i / list.length); prog(base);
+    const label = () => s.next || (last() ? R ? D.ui.done : D.ui.finish : D.ui.next), next = h('button', { hidden: over() }, label()), fail = h('p', { class: 'fail', role: 'alert' }), sec = s.seconds > 0 && h('div', { class: 'sec', 'aria-hidden': 'true' }, String(s.seconds)); let left = s.seconds > 0, ready = pause;
+    const mineLast = mem(local, 'last'), back = prev ? () => screen(prev.id, false, R) : R ? () => paint(R) : null, form = h('form', { class: 'sheet', novalidate: true, autocomplete: 'off', onsubmit: e => { e.preventDefault(); submit(); } },
+      !pause && !R && !s.stop && steps.length > 1 && para('where', fmt(D.ui.step, { n: steps.indexOf(s) + 1, all: steps.length })), title(tx(s.title, v)), para('lead', tx(s.lead, v)), sec,
+      fieldset(full.fields, raw, shown, v, () => { mood(); keep(); next.textContent = label(); next.hidden = over(); }), !i && !R && about(),
+      h('div', { class: 'go', hidden: pause || (over() && !back) }, back && h('button', { type: 'button', class: 'back', onclick: back }, D.ui.back), next), fail, para('note', tx(s.note, v)));
+    const box = h('div', null, !i && !R && mineLast && /^#m\./.test(mineLast.hash) && h('p', { class: 'last' }, D.ui.have, ' ', h('a', { href: mineLast.hash }, mineLast.name || D.ui.open)), form); put(box, same);
     const wrong = (f, why) => { mark(f, explain(f, why)); box.querySelector('[aria-invalid=true]')?.focus(); throw Object.assign(new Error('field'), { shown: true }); };
     function submit() {
-      if ((PREVIEW && !lab) || s.stop) return; const ask = shown(); if (!check(ask, raw)) return;
+      if ((PREVIEW && !lab) || over()) return; const ask = shown(); if (!check(ask, raw)) return;
       busy(next, async () => {
-        for (const f of ask) if (f.quiz && !(await api('check', { ver, f: f.id, val: clean(f, raw[f.id]) })).ok) wrong(f, 'eWrong');
+        if (!R) for (const f of ask) if (f.quiz && !(await api('check', { ver, f: f.id, val: clean(f, raw[f.id]) })).ok) wrong(f, 'eWrong');
         ready = true; if (left) return; await forward();
       }).then(() => { if (ready && left && !pause) { next.disabled = true; next.textContent = D.ui.accepted; } });
     }
     async function forward() {
-      const now = path(), to = now[now.findIndex(x => x.id === s.id) + 1]; if (to) return screen(to.id);
+      if (R) {
+        let r; try { r = await api('more', { ...link, have: ver, pass: s.id, vals: valsOf(shown(), raw) }); } catch (e) {
+          if (e.message === 'done') return paint(await api('view', link)); const f = e.message === 'field' && full.fields.find(x => x.id === e.where); if (f) wrong(f, e.why); throw e;
+        }
+        req = R = r; const l = way(), to = l[l.findIndex(x => x.id === s.id) + 1]; return to ? screen(to.id, false, r) : paint(r);
+      }
+      const l = way(), to = l[l.findIndex(x => x.id === s.id) + 1]; if (to) return screen(to.id); if (!asks()) return;
       let r; try { r = await api('create', { ver, vals: vals() }); } catch (e) {
-        if (e.message !== 'field') throw e; const bad = path().find(x => x.fields.some(f => f.id === e.where)); if (!bad) throw e;
+        if (e.message !== 'field') throw e; const bad = way().find(x => x.fields.some(f => f.id === e.where)); if (!bad) throw e;
         screen(bad.id); mark(bad.fields.find(f => f.id === e.where), explain(bad.fields.find(f => f.id === e.where), e.why)); throw Object.assign(e, { shown: true });
       }
       const hash = `#m.${r.id}.${r.key}`; mem(local, 'last', { hash, name: C.tidy(raw[D.circle.her[0]] || '') || D.title }); mem(session, 'draft', null); raw = {}; cur = null; go(hash);
     }
-    if (left && !s.stop && !(PREVIEW && !lab)) {
+    if (left && !over() && !(PREVIEW && !lab)) {
       const t0 = Date.now(); timer = setInterval(() => {
         const p = (Date.now() - t0) / 1000; sec.textContent = Math.max(0, Math.ceil(s.seconds - p)); if (p < s.seconds) return;
         clearInterval(timer); left = false; if (!ready) return; ready = false;
@@ -247,13 +257,14 @@
   const fail = () => h('p', { class: 'fail', role: 'alert' });
 
   function sender(r, same) {
-    const S = D.status, st = S[r.state], v = { ...r.vals, ...r.re }, alt = other(st.alts, v), T = S.track, open = r.state === 'sent' || r.state === 'seen', done = r.at[r.state === 'yes' || r.state === 'no' ? r.state : ''];
+    const S = D.status, st = S[r.state], v = { ...r.vals, ...r.re }, alt = other(st.alts, v), todo = C.rest(D, r).find(s => !r.passed?.includes(s.id)), T = S.track, open = r.state === 'sent' || r.state === 'seen', done = r.at[r.state === 'yes' || r.state === 'no' ? r.state : ''];
     prog(st.pct, st.line); pair(r.vals, r.state); scene(alt.pic || st.pic);
     const url = `${location.origin}${location.pathname}#v.${link?.id || 'приклад'}.${r.her}`, text = tx(D.share.text, v), enc = encodeURIComponent, out = { target: '_blank', rel: 'noopener noreferrer' };
     const apps = [D.share.telegram && h('a', { ...out, href: `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}` }, 'Telegram'), D.share.viber && h('a', { href: 'viber://forward?text=' + enc(text + ' ' + url) }, 'Viber'), D.share.whatsapp && h('a', { ...out, href: 'https://wa.me/?text=' + enc(text + ' ' + url) }, 'WhatsApp')].filter(Boolean);
     put(h('section', { class: 'sheet' }, title(tx(alt.title || st.title, v)), para('who', tx(alt.text || st.text, v)),
       open && [h('div', { class: 'link' }, h('input', { id: 'url', readonly: true, value: url, 'aria-label': F('link'), onfocus: e => e.target.select() }), h('button', { type: 'button', id: 'copy', onclick: e => copy(e.currentTarget, url) }, D.ui.copy)), apps.length > 0 && h('div', { class: 'share' }, apps)],
-      r.state === 'yes' && [r.when > Date.now() && count(r.when), rows(facts(D.her.fields, r.re), 'box')], blocks(st.blocks, v),
+      r.state === 'yes' && [r.when > Date.now() && count(r.when), rows(facts(D.her.fields, r.re), 'box')], blocks(st.blocks, v), todo && h('div', { class: 'go gonext' }, h('button', { type: 'button', id: 'more', onclick: () => { if (PREVIEW && !lab) return; entry = todo.id; screen(todo.id, false, req); // «Назад» поверне сюди ж
+        } }, D.ui.more)),
       h('ol', { class: 'track' }, [[T.created, r.at.sent], [T.opened, r.at.seen], [r.state === 'yes' ? T.agreed : r.state === 'no' ? T.refused : T.answered, done]].map(([x, d]) => h('li', { class: d && 'on' }, x + (d ? ', ' + when(d) : '')))),
       r.state !== 'no' && h('details', null, h('summary', null, D.ui.mine), h('div', { class: 'in' }, rows(facts(flat(), r.vals)))),
       h('div', { class: 'go' }, h('button', { type: 'button', class: 'back wide', onclick: e => copy(e.currentTarget, location.href) }, D.ui.save)), para('note', fmt(D.ui.keep, { expires: day(r.expires) })), del(), fail()), same);
@@ -281,10 +292,11 @@
   }
   const forget = () => { if (link && mem(local, 'last')?.hash === `#m.${link.id}.${link.key}`) mem(local, 'last', null); };
   const gone = () => { forget(); if (!D) bare(); stop(D.ui.gone, D.ui.goneText, D.ui.again); };
-  function paint(r, same) { if (r.def) use(r.def, r.ver); if (r.state === 'yes' && req?.state !== 'yes') self.Fx?.party(D.look.party, shades()); req = r; clearInterval(timer); r.role === 'm' ? sender(r, same) : receiver(r, false, same); }
+  function paint(r, same) { if (r.def) use(r.def, r.ver); if (r.state === 'yes' && req?.state !== 'yes') self.Fx?.party(D.look.party, shades()); req = r; inside = false; clearInterval(timer); r.role === 'm' ? sender(r, same) : receiver(r, false, same); }
 
   // Сторінка відправника сама перевіряє, чи є відповідь, поки вкладка відкрита.
-  async function refresh() { const at = link; try { const r = await api('view', { ...at, have: ver }); if (at === link && (r.state !== req.state || r.when !== req.when)) paint(r, true); } catch (e) { if (e.message === 'gone' && at === link) { gone(); return false; } } return at === link; }
+  // Людину посеред екранів після запиту не перебиваємо, лише запам'ятовуємо новий статус.
+  async function refresh() { const at = link; try { const r = await api('view', { ...at, have: ver }); if (at !== link) return false; if (inside) req = { ...req, ...r }; else if (r.state !== req.state || r.when !== req.when) paint(r, true); } catch (e) { if (e.message === 'gone' && at === link) { gone(); return false; } } return at === link; }
   function watch() { clearTimeout(poll); if (link?.role === 'm') poll = setTimeout(async () => { if (document.hidden || await refresh()) watch(); }, 15000); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && link?.role === 'm' && req) refresh(); });
 
@@ -292,7 +304,7 @@
   async function route() {
     clearInterval(timer); clearTimeout(poll); req = null; link = null; const mineUrl = /^#([mv])\.([0-9a-f]+)\.(\w+)$/.exec(here), mark = here;
     try {
-      if (/^#[mv]\./.test(here)) { if (!mineUrl) return gone(); const at = link = { role: mineUrl[1], id: mineUrl[2], key: mineUrl[3] }; const r = await api('view', at); if (at !== link) return; paint(r); return watch(); }
+      if (/^#[mv]\./.test(here)) { if (!mineUrl) return gone(); const at = link = { role: mineUrl[1], id: mineUrl[2], key: mineUrl[3] }; const r = await api('view', at); if (at !== link) return; if (at.role === 'm') { const m = mem(session, 'more'); raw = m?.id === at.id && m.raw ? m.raw : {}; } paint(r); return watch(); }
       const s = await api('scenario', { slug: lab ? '' : /^\/s\/([\w-]+)/.exec(location.pathname)?.[1] || '' }); if (mark !== here) return; use(s.def, s.ver);
       const d = mem(session, 'draft'); if (d?.slug === D.slug && d.raw) { raw = d.raw; cur = d.cur; } screen(cur);
     } catch (e) {
@@ -316,7 +328,7 @@
     }
     lab = null; const at = m.at, def = { ...m.def, screens: m.def.screens.map(s => ({ ...s, if: at.id === s.id ? null : s.if, fields: s.fields.map(f => ({ ...f, if: at.id === s.id ? null : f.if, quiz: !!f.right })) })) }; use(def, 'x'); // обраний екран показуємо повністю, навіть схований умовою
     const now = JSON.stringify([at, D.look.party]), fresh = seen && now !== seen; seen = now;
-    if (at.k === 'screen') { const i = def.screens.findIndex(s => s.id === at.id); D.screens.forEach((s, n) => { if (n < i) { s.if = null; s.stop = false; } }); screen(at.id, true); }
+    if (at.k === 'screen') { const i = def.screens.findIndex(s => s.id === at.id); D.screens.forEach((s, n) => { if (n < i) { s.if = null; s.stop = false; } }); const cutAt = def.screens.findIndex(s => s.ask); if (cutAt >= 0 && i > cutAt) { req = C.fake(D, 'm', 'sent'); screen(at.id, true, req); } else screen(at.id, true); }
     else { const r = C.fake(D, at.k, at.s === 'ask' ? 'seen' : at.s); req = r; at.k === 'm' ? sender(r, true) : receiver(r, at.s === 'ask', true); if (fresh && at.s === 'yes') self.Fx?.party(D.look.party, shades()); }
     if (fresh && D.look.motion !== 'none') $('view').firstChild.classList.add('in-' + D.look.motion);
   });
