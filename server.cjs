@@ -26,7 +26,7 @@ const store = {
   del(kind, id) { fs.rmSync(at(kind, id), { force: true }); },
   list(kind) { return fs.readdirSync(at(kind)).filter(n => n.endsWith('.json')).map(n => n.slice(0, -5)); },
 };
-const KINDS = ['req', 'ver', 'sc', 'cfg', 'img'];
+const KINDS = ['req', 'ver', 'sc', 'cfg', 'img', 'spin'];
 // Диск хостингу належить root. Тож стартуємо від root, віддаємо папку звичайному користувачу й далі працюємо вже від нього.
 if (process.env.RUN_AS && process.getuid?.() === 0) {
   const id = f => +require('node:child_process').execFileSync('id', [f, process.env.RUN_AS]).toString(), uid = id('-u'), gid = id('-g'), own = f => { if (fs.lstatSync(f).uid !== uid) fs.lchownSync(f, uid, gid); };
@@ -94,7 +94,7 @@ async function api(name, req, res) {
   }
   if (!Object.hasOwn(core.pub, name)) throw new Fail(404, 'url');
   const b = await json(req, 32768);
-  if (name === 'check') limit('check', ip, 120, HOUR);
+  if (name === 'check') limit('check', ip, 120, HOUR); if (name === 'spin') limit('spin', ip, 40, HOUR);
   const out = core.pub[name](b); if (name === 'create') try { limit('create', ip, 10, HOUR); } catch (e) { core.pub.delete(out); throw e; } // рахуємо лише справжні запити, не помилки у формі
   return out;
 }

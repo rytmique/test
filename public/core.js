@@ -3,9 +3,9 @@
   class Fail extends Error { constructor(code, error, more) { super(error); this.code = code; Object.assign(this, more); this.more = more; } }
   const DAY = 864e5, WAYS = ['Telegram', 'WhatsApp', 'Viber', 'Email', 'SMS', 'Дзвінок'];
   // питання, на які відповідають
-  const ASK = { text: 'Короткий текст', long: 'Довгий текст', choice: 'Один варіант', multi: 'Кілька варіантів', contact: 'Спосіб зв’язку', birth: 'Дата народження', datetime: 'Дата й час', date: 'Дата', number: 'Число', email: 'Email', phone: 'Телефон', check: 'Галочка' };
+  const ASK = { text: 'Короткий текст', long: 'Довгий текст', choice: 'Один варіант', multi: 'Кілька варіантів', contact: 'Спосіб зв’язку', birth: 'Дата народження', datetime: 'Дата й час', date: 'Дата', number: 'Число', email: 'Email', phone: 'Телефон', check: 'Галочка', wheel: 'Барабан з призами' };
   // блоки, які просто показуємо
-  const SHOWN = { info: 'Просто текст', title: 'Заголовок', quote: 'Цитата', list: 'Список', photo: 'Фото', gallery: 'Галерея', video: 'Відео', audio: 'Голос або звук', button: 'Кнопка з посиланням', line: 'Лінія' };
+  const SHOWN = { info: 'Просто текст', title: 'Заголовок', quote: 'Цитата', list: 'Список', photo: 'Фото', gallery: 'Галерея', video: 'Відео', audio: 'Голос або звук', button: 'Кнопка з посиланням', bar: 'Смуга з відсотками', line: 'Лінія' };
   const TYPES = { ...ASK, ...SHOWN }, BLOCKS = new Set(Object.keys(SHOWN));
   const SYS = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
   const FONTS = { sans: ['Звичайний', SYS], round: ['Округлий', 'ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Trebuchet MS",sans-serif'], serif: ['Книжковий', 'Georgia,"Times New Roman",serif'], mono: ['Друкарська машинка', 'ui-monospace,"SF Mono",Menlo,Consolas,monospace'],
@@ -37,7 +37,7 @@
     ePast: ['Цей час уже минув', 'Помилка: минулий час'], eFar: ['Виберіть дату в межах року', 'Помилка: далека дата'], eEmail: ['Перевірте email', 'Помилка: email'], ePhone: ['Перевірте номер телефону', 'Помилка: телефон'], eContact: ['Вкажіть телефон або @нікнейм', 'Помилка: Telegram'], eNumber: ['Перевірте число', 'Помилка: число'], eWrong: ['Відповідь неправильна, спробуйте ще раз', 'Помилка: тест'],
     nameTo: ['Телефон або @нікнейм у Telegram', 'Поле контакту: Telegram'], nameWa: ['Номер WhatsApp', 'Поле контакту: WhatsApp'], nameVi: ['Номер Viber', 'Поле контакту: Viber'], nameEm: ['Email', 'Поле контакту: Email'], nameTel: ['Номер телефону', 'Поле контакту: SMS і дзвінок'],
     day: ['День', 'Дата народження: день'], month: ['Місяць', 'Дата народження: місяць'], year: ['Рік', 'Дата народження: рік'], call: ['Дзвінок', 'Назва способу «Дзвінок»'], yesWord: ['Так', 'Як показувати поставлену галочку'],
-    musicOn: ['Увімкнути музику', 'Кнопка музики'], musicOff: ['Вимкнути музику', 'Кнопка музики, коли грає'], open: ['відкрити', 'Посилання на свій запит без імені'], more: ['Далі', 'Кнопка на сторінці запиту, якщо після неї є екрани'], done: ['Готово', 'Кнопка на останньому екрані після запиту'],
+    musicOn: ['Увімкнути музику', 'Кнопка музики'], musicOff: ['Вимкнути музику', 'Кнопка музики, коли грає'], open: ['відкрити', 'Посилання на свій запит без імені'], more: ['Далі', 'Кнопка на сторінці запиту, якщо після неї є екрани'], done: ['Готово', 'Кнопка на останньому екрані після запиту'], spin: ['Крутити барабан', 'Кнопка барабана'], prize: ['Ваш приз: {prize}', 'Напис після барабана'], eSpin: ['Спершу прокрутіть барабан', 'Помилка: барабан не крутили'],
   };
   // Те, що сайт каже сам: адмін цього не міняє, щоб текст про дані завжди був правдивим.
   const FIX = {
@@ -60,7 +60,7 @@
     const bad = why => { throw new Fail(400, 'field', { where: f.id, why }); };
     if (BLOCKS.has(f.type)) return null;
     if (typeof v === 'string') v = tidy(v);
-    if (v == null || v === '' || v === false || (Array.isArray(v) && !v.length) || (f.type === 'contact' && !tidy(v.to))) { if (f.req) bad(f.type === 'check' ? 'eCheck' : f.type === 'choice' || f.type === 'multi' ? 'ePick' : 'eRequired'); return null; }
+    if (v == null || v === '' || v === false || (Array.isArray(v) && !v.length) || (f.type === 'contact' && !tidy(v.to))) { if (f.req) bad(f.type === 'wheel' ? 'eSpin' : f.type === 'check' ? 'eCheck' : f.type === 'choice' || f.type === 'multi' ? 'ePick' : 'eRequired'); return null; }
     const now = Date.now(), text = () => { if (typeof v !== 'string' || v.length > (f.max || 100)) bad('eRequired'); return v; };
     switch (f.type) {
       case 'text': case 'long': return text();
@@ -71,7 +71,7 @@
       case 'email': if (typeof v !== 'string' || !isEmail(v)) bad('eEmail'); return v;
       case 'phone': if (typeof v !== 'string' || !isPhone(v)) bad('ePhone'); return v;
       case 'contact': { const to = tidy(v.to); if (!f.opts.includes(v.way)) bad('ePick'); if (v.way === 'Email' ? !isEmail(to) : v.way === 'Telegram' ? !isPhone(to) && !/^@?[a-z]\w{3,31}$/i.test(to) : !isPhone(to)) bad(v.way === 'Email' ? 'eEmail' : v.way === 'Telegram' ? 'eContact' : 'ePhone'); return { way: v.way, to }; }
-      case 'choice': if (!Number.isInteger(v) || v < 0 || v >= f.opts.length) bad('ePick'); return v;
+      case 'choice': case 'wheel': if (!Number.isInteger(v) || v < 0 || v >= f.opts.length) bad('ePick'); return v;
       case 'multi': if (!Array.isArray(v) || new Set(v).size !== v.length || v.some(i => !Number.isInteger(i) || i < 0 || i >= f.opts.length)) bad('ePick'); return [...v].sort((a, b) => a - b);
       case 'check': if (v !== true) bad('eCheck'); return true;
     }
@@ -79,7 +79,7 @@
   /* ---------- умови ---------- */
   // Умова: { all, rules: [{ f, op, v }] }. Питання, якого людина не бачила, умову не виконує.
   const STATES = ['sent', 'seen', 'yes', 'no'], STATE = { id: '_state', type: 'choice', label: 'Статус запиту', opts: ['Створено', 'Отримувач відкрив', 'Погодились', 'Відмовились'] }; // для екранів після запиту
-  const OPS = { choice: ['is', 'not'], multi: ['is', 'not'], check: ['is', 'not'], number: ['gt', 'lt'], birth: ['gt', 'lt'] };
+  const OPS = { choice: ['is', 'not'], wheel: ['is', 'not'], multi: ['is', 'not'], check: ['is', 'not'], number: ['gt', 'lt'], birth: ['gt', 'lt'] };
   function holds(c, vals) {
     if (!c) return true;
     const one = ({ f, op, v }) => { const x = vals[f]; if (x == null) return false; return op === 'is' ? Array.isArray(x) ? x.includes(v) : x === v : op === 'not' ? Array.isArray(x) ? !x.includes(v) : x !== v : op === 'gt' ? x >= v : x <= v; };
@@ -100,6 +100,11 @@
     const i = def.screens.findIndex(s => s.ask); if (i < 0) return [];
     const seed = { _state: STATES.indexOf(r.state) }; for (const f of def.screens.slice(0, i).flatMap(s => s.fields)) if (f.id in r.vals) seed[f.id] = r.vals[f.id];
     return flow(def.screens.slice(i + 1), { ...r.vals, ...typed }, seed);
+  }
+  // Барабан: шанс призу дорівнює розміру його сектора, інакше малюнок обманював би людину.
+  function draw(f) {
+    const sum = f.odds.reduce((a, b) => a + b, 0); let x = globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 * sum;
+    for (let i = 0; i < f.odds.length; i++) if ((x -= f.odds[i]) < 0) return i; return f.odds.length - 1;
   }
   // Кілька правильних відповідей розділяються рискою: Київ|Kyiv
   const isRight = (f, v) => f.type === 'choice' ? f.opts[v] === f.right : f.right.toLowerCase().split('|').some(r => r.trim() === String(v).trim().toLowerCase());
@@ -142,15 +147,16 @@
     };
     const lost = new Set(), ids = new Set(), learn = (map, f) => { if (OPS[f.type]) map[f.id] = f; };
     const field = (f, where, mine, before, only) => {
-      const type = of(only ? SHOWN : TYPES, f?.type, only ? 'info' : 'text'), name = `${where}, ${BLOCKS.has(type) ? 'блок' : 'поле'} «${String(f?.label || TYPES[type]).slice(0, 40)}»`;
+      const type = of(only ? SHOWN : TYPES, !mine && f?.type === 'wheel' ? '' : f?.type, only ? 'info' : 'text'), name = `${where}, ${BLOCKS.has(type) ? 'блок' : 'поле'} «${String(f?.label || TYPES[type]).slice(0, 40)}»`;
       const id = String(f?.id || ''); if (!/^[a-zA-Z]\w{0,23}$/.test(id)) no(`${name}: код має бути латиницею без пробілів`); if (ids.has(id)) no(`${name}: код «${id}» уже зайнятий іншим полем`); ids.add(id);
-      const o = { id, type, label: str(f.label, type === 'info' ? 2000 : type === 'quote' ? 600 : 200, name, ['info', 'title', 'quote', 'button'].includes(type) || !BLOCKS.has(type) ? 1 : 0), half: !!f.half, if: cond(f.if, before, name) };
+      const o = { id, type, label: str(f.label, type === 'info' ? 2000 : type === 'quote' ? 600 : 200, name, ['info', 'title', 'quote', 'button', 'bar'].includes(type) || !BLOCKS.has(type) ? 1 : 0), half: !!f.half, if: cond(f.if, before, name) };
       if (BLOCKS.has(type)) {
         if (type === 'quote') o.hint = str(f.hint, 100, name);
         if (type === 'list') { o.opts = arr(f.opts, 30, name).map(x => str(x, 200, name)).filter(Boolean); if (!o.opts.length) no(`${name}: додайте хоча б один пункт`); }
         if (type === 'photo') { o.src = file(f.src, 'image', name, true); o.shape = of({ auto: 1, wide: 1, square: 1, circle: 1 }, f.shape, 'auto'); }
         if (type === 'gallery') { o.srcs = arr(f.srcs, 20, name).map(x => file(x, 'image', name, true)); if (!o.srcs.length) no(`${name}: додайте хоча б одне фото`); }
         if (type === 'video' || type === 'audio') o.src = file(f.src, type, name, true);
+        if (type === 'bar') { o.pct = int(f.pct, 0, 100, 50); o.secs = num(f.secs, 0, 20, 1); o.big = !!f.big; o.from = ''; if (f.from) { if (before[f.from]?.type !== 'number') no(`${name}: число для смуги треба брати з питання, яке стоїть раніше`); o.from = f.from; } }
         if (type === 'button') { o.href = tidy(f.href); o.main = f.main !== false; if (o.href.length > 500 || !/^(https:\/\/[^\s]+\.[^\s]+|tel:\+?\d+|mailto:[^\s@]+@[^\s@]+)$/i.test(o.href)) no(`${name}: посилання має починатися з https://, tel: або mailto:`); }
         return o;
       }
@@ -161,8 +167,12 @@
       if (type === 'birth') o.min = int(f.min, 18, 99, 18);
       if (type === 'choice' || type === 'multi') { o.opts = arr(f.opts, 30, name).map(x => str(x, 120, name)).filter(Boolean); if (o.opts.length < 2) no(`${name}: додайте хоча б два варіанти`); if (new Set(o.opts).size < o.opts.length) no(`${name}: варіанти повторюються`); }
       if (type === 'contact') { o.opts = WAYS.filter(w => f.opts?.includes(w)); if (!o.opts.length) no(`${name}: виберіть хоча б один спосіб`); }
+      if (type === 'wheel') {
+        const all = arr(f.opts, 12, name).map((t, i) => [str(t, 60, name), int(f.odds?.[i], 1, 100, 1), hex(f.tints?.[i], '')]).filter(x => x[0]); if (all.length < 2) no(`${name}: додайте хоча б два призи`);
+        o.opts = all.map(x => x[0]); o.odds = all.map(x => x[1]); o.tints = all.map(x => x[2]); o.ph = str(f.ph, 40, name);
+      }
       if (mine) {
-        o.show = ['her', 'yes', 'none'].includes(f.show) ? f.show : type === 'contact' ? 'yes' : type === 'check' ? 'none' : 'her';
+        o.show = ['her', 'yes', 'none'].includes(f.show) ? f.show : type === 'contact' ? 'yes' : type === 'check' ? 'none' : 'her'; if (type === 'wheel' && o.show === 'none') o.show = 'her';
         o.short = str(f.short, 60, name); o.row = f.row !== false;
         if (type === 'text' || type === 'choice') { o.right = str(f.right, 200, name); o.wrong = str(f.wrong, 200, name); if (o.right) { o.show = 'none'; o.req = true; if (type === 'choice' && !o.opts.includes(o.right)) no(`${name}: правильної відповіді немає серед варіантів`); } }
       }
@@ -307,17 +317,25 @@
       pub: {
         scenario({ slug }) { const s = bySlug(tidy(slug)); if (!s.on) throw new Fail(410, 'off'); return { ver: s.ver, def: pub(s.def) }; },
         check({ ver, f, val }) { const x = mine(version(ver).def).find(q => q.id === f && q.right); if (!x) throw new Fail(400, 'field', { where: f }); let v = null; try { v = value(x, val); } catch { /* порожнє теж неправильне */ } return { ok: v !== null && isRight(x, v) }; },
-        create({ ver, vals }) {
-          const { sid, def } = version(ver), got = {}, keep = {}; vals = vals && typeof vals === 'object' ? vals : {};
+        // До запиту людина отримує квиток із випавшим призом, після запиту приз одразу записується в нього, і то один раз.
+        spin(b) {
+          const pickOf = (def, list) => { const f = list.flatMap(s => s.fields).find(x => x.id === b.f && x.type === 'wheel'); if (!f) throw new Fail(400, 'field', { where: b.f }); return f; };
+          if (!b.id) { const { def } = version(b.ver), f = pickOf(def, def.screens), i = draw(f), t = rnd(12); store.put('spin', t, { ver: b.ver, f: f.id, i, at: Date.now() }); return { i, t }; }
+          const { r, role, def } = find(b); if (role !== 'm') throw new Fail(403, 'role'); if (r.state === 'no') throw new Fail(409, 'done');
+          const f = pickOf(def, def.screens.slice(def.screens.findIndex(s => s.ask) + 1)); if (!(f.id in r.vals)) { r.vals[f.id] = draw(f); save(b.id, r); } return { i: r.vals[f.id] };
+        },
+        create({ ver, vals, spins }) {
+          const { sid, def } = version(ver), got = {}, keep = {}, used = []; vals = vals && typeof vals === 'object' ? { ...vals } : {};
+          for (const f of mine(def)) if (f.type === 'wheel') { const t = String(spins?.[f.id] || ''), x = /^[0-9a-f]{24}$/.test(t) && store.get('spin', t); vals[f.id] = x && x.ver === ver && x.f === f.id ? (used.push(t), x.i) : null; } // приз беремо лише той, що випав на сервері
           const way = flow(def.screens, vals), end = way.findIndex(s => s.ask); if (end < 0) throw new Fail(400, 'stop');
           for (const s of way.slice(0, end)) for (const f of s.fields) { const v = value(f, Object.hasOwn(vals, f.id) ? vals[f.id] : null); if (f.right && !isRight(f, v)) throw new Fail(400, 'field', { where: f.id, why: 'eWrong' }); if (v !== null) { got[f.id] = v; if (f.show !== 'none') keep[f.id] = v; } }
           if (idx.size >= maxRequests) throw new Fail(503, 'full');
-          const id = rnd(12), r = { sid, ver, keep: def.keep, vals: keep, state: 'sent', at: { sent: Date.now() }, own: rnd(16), her: rnd(16) }; save(id, r); return { id, key: r.own };
+          const id = rnd(12), r = { sid, ver, keep: def.keep, vals: keep, state: 'sent', at: { sent: Date.now() }, own: rnd(16), her: rnd(16) }; save(id, r); used.forEach(t => store.del('spin', t)); return { id, key: r.own };
         },
         view(b) { const { r, role, def } = find(b); if (role === 'v' && r.state === 'sent') { r.state = 'seen'; r.at.seen = Date.now(); save(b.id, r); } return show(r, role, def, b.have); },
         more(b) { // відповіді з екранів після запиту; b.pass: пройдений екран
           const { r, role, def } = find(b); if (role !== 'm') throw new Fail(403, 'role'); if (r.state === 'no') throw new Fail(409, 'done');
-          const vals = b.vals && typeof b.vals === 'object' ? { ...b.vals } : {}; delete vals._state; const way = rest(def, r, vals), add = {};
+          const vals = b.vals && typeof b.vals === 'object' ? { ...b.vals } : {}; delete vals._state; for (const f of mine(def)) if (f.type === 'wheel') delete vals[f.id]; const way = rest(def, r, vals), add = {};
           for (const f of way.flatMap(s => s.fields)) if (Object.hasOwn(vals, f.id)) { const v = value({ ...f, req: false }, vals[f.id]); if (v === null) continue; if (f.right && !isRight(f, v)) throw new Fail(400, 'field', { where: f.id, why: 'eWrong' }); if (f.show !== 'none' && !(r.state === 'yes' && f.id in r.vals)) add[f.id] = v; } // після згоди вже сказане не міняємо
           Object.assign(r.vals, add); if (way.some(s => s.id === b.pass)) r.passed = [...new Set([...(r.passed || []), b.pass])]; save(b.id, r); return show(r, role, def, b.have);
         },
@@ -349,6 +367,7 @@
       sweep(warn = () => {}) {
         const used = new Set(all().flatMap(s => [s.ver, ...(s.hist || []).map(x => x.ver)])), keep = new Set(all().flatMap(s => [...files(s.def)])); idx.clear();
         for (const id of store.list('req')) try { const r = store.get('req', id); if (expires(r) < Date.now()) store.del('req', id); else { idx.set(id, { sid: r.sid, state: r.state }); used.add(r.ver); } } catch (e) { warn(id, e); }
+        for (const t of store.list('spin')) if (!(store.get('spin', t)?.at > Date.now() - DAY)) store.del('spin', t);
         for (const ver of store.list('ver')) try { const v = store.get('ver', ver); if (!used.has(ver) && v.saved < Date.now() - DAY) store.del('ver', ver); else for (const f of files(v.def)) keep.add(f); } catch (e) { warn(ver, e); }
         return keep;
       },
@@ -360,7 +379,7 @@
   /* ---------- приклад відповідей для перегляду в адмінці ---------- */
   function fake(def, role, state) {
     const KNOWN = { name: 'Андрій', nick: 'wolf', herName: 'Марія', place: 'Кав’ярня на площі', reply: 'Буду рада!' }, eve = new Date(Date.now() + 3 * DAY); eve.setHours(18, 30, 0, 0);
-    const ex = f => KNOWN[f.id] ?? ({ text: 'Приклад', long: 'Привіт! Ми познайомились на книжковому ярмарку.\nХочу запросити вас на каву.', number: f.min ?? 30, birth: 34, date: '2027-06-19', datetime: +eve, email: 'user@example.com', phone: '+380 00 000 00 00', contact: { way: f.opts?.[0], to: f.opts?.[0] === 'Email' ? 'user@example.com' : '+380 00 000 00 00' }, choice: 0, multi: [0, 1], check: true })[f.type];
+    const ex = f => KNOWN[f.id] ?? ({ text: 'Приклад', long: 'Привіт! Ми познайомились на книжковому ярмарку.\nХочу запросити вас на каву.', number: f.min ?? 30, birth: 34, date: '2027-06-19', datetime: +eve, email: 'user@example.com', phone: '+380 00 000 00 00', contact: { way: f.opts?.[0], to: f.opts?.[0] === 'Email' ? 'user@example.com' : '+380 00 000 00 00' }, choice: 0, wheel: 0, multi: [0, 1], check: true })[f.type];
     const fill = (list, ok) => Object.fromEntries(list.filter(f => !BLOCKS.has(f.type) && ok(f)).map(f => [f.id, ex(f)])), t = Date.now(), names = [def.circle.his[0], def.circle.her[0]];
     const vals = fill(mine(def), f => state === 'no' ? names.includes(f.id) : f.show !== 'none' && (role === 'm' || f.show === 'her' || state === 'yes'));
     const re = state === 'yes' ? fill(def.her.fields, f => f.type !== 'check') : undefined;
@@ -368,5 +387,5 @@
   }
   const memory = () => { const m = {}; const k = x => m[x] ??= new Map(); return { get: (a, id) => { const v = k(a).get(id); return v ? JSON.parse(v) : null; }, put: (a, id, o) => k(a).set(id, JSON.stringify(o)), del: (a, id) => k(a).delete(id), list: a => [...k(a).keys()] }; };
 
-  return { Core, Fail, clean, value, flow, rest, holds, fake, memory, tidy, translate, eachText, upgrade, files, ASK, SHOWN, TYPES, BLOCKS, OPS, STATE, WAYS, COLORS, THEMES, PEOPLE, FONTS, LANGS, MOTION, AIR, PARTY, UI, FIX, TEMPLATES, DAY };
+  return { Core, Fail, clean, value, flow, rest, holds, draw, fake, memory, tidy, translate, eachText, upgrade, files, ASK, SHOWN, TYPES, BLOCKS, OPS, STATE, WAYS, COLORS, THEMES, PEOPLE, FONTS, LANGS, MOTION, AIR, PARTY, UI, FIX, TEMPLATES, DAY };
 });
